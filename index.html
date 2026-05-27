@@ -2932,14 +2932,14 @@ class GameScene extends Phaser.Scene {
         this.showPop('🍄 孢子迷霧！持續擴散10秒，久待即定身！');
         break;}
       case 'pepper':{
-        // 毒霧迷蹤：速度+50%＋噴綠毒氣＋敵人控制反轉 (6秒)
-        this.ultState={type:'pepper',timer:6,reversed:false,spdMul:1.5,gasTimer:0,gasClouds:[]};
-        for(let pi=0;pi<30;pi++){const ang=pi*Math.PI*2/30;const go={px:this.p.x,py:this.p.y,life:1};const gfx=this.add.graphics().setDepth(24);
-          this.tweens.add({targets:go,px:this.p.x+Math.cos(ang)*(40+Math.random()*130),py:this.p.y+Math.sin(ang)*(40+Math.random()*130),life:0,duration:400+Math.random()*200,ease:'Quad.easeOut',
-            onUpdate:()=>{gfx.clear();gfx.fillStyle(0x44ff44,go.life*0.85);gfx.fillCircle(go.px,go.py,3+go.life*3);},
+        const _pepNodeGfx=this.add.graphics().setDepth(14);
+        this.ultState={type:'pepper',timer:6,spdMul:1.5,nodes:[],nodeGfx:_pepNodeGfx,lastNX:this.p.x,lastNY:this.p.y};
+        for(let pi=0;pi<18;pi++){const ang=pi*Math.PI*2/18;const go={px:this.p.x,py:this.p.y,life:1};const gfx=this.add.graphics().setDepth(24);
+          this.tweens.add({targets:go,px:this.p.x+Math.cos(ang)*(30+Math.random()*70),py:this.p.y+Math.sin(ang)*(30+Math.random()*70),life:0,duration:350+Math.random()*150,ease:'Quad.easeOut',
+            onUpdate:()=>{gfx.clear();gfx.fillStyle(0xff6600,go.life*0.9);gfx.fillCircle(go.px,go.py,3+go.life*4);},
             onComplete:()=>gfx.destroy()});}
         this.cameras.main.shake(150,0.010);
-        this.showPop('🌶 毒霧迷蹤！速度+50%＋毒氣反轉操控！');
+        this.showPop('🌶 辣椒素噴霧！速度+50%！沿路灑辣椒素！');
         break;}
       case 'corn':{
         // 加特林爆裂：速度減半＋每0.2秒自動射擊 (5秒)
