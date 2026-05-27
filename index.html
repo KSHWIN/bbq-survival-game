@@ -457,7 +457,7 @@ class SelectScene extends Phaser.Scene {
       mushroom:'孢子向外噴散，霧氣逐層擴張，1.1 秒後暈眩全場敵人',
       corn:'亂射 22 顆爆米花顆粒，射中敵人即動彈不得',
       wing:'速度爆升 1.8 倍、衝撞推力大增，持續 5 秒',
-      shrimp:'衝擊波向外擴張，將全場敵人推飛至邊緣',
+      shrimp:'蓄力3秒後釋放寬幅海浪，可邊倒數邊調整方向，沿路敵人強力推出',
       tofu:'瞬間降低熱度 70%，展開護盾抵擋後續傷害',
       bacon:'全場煙霧瀰漫，所有敵人速度減半，持續 5 秒',
       pepper:'強力衝擊圓環向外爆發，暈眩全場敵人 2.5 秒',
@@ -2868,48 +2868,10 @@ class GameScene extends Phaser.Scene {
         this.showPop('🐷 油爆四射！無敵＋四方亂噴豬油5秒！');
         break;}
       case 'shrimp':{
-        // 衝擊海浪：朝面對方向推進，中心推力強，邊緣弱
-        const wdx=this.lastDir.x||(this.lastDir.y?0:1),wdy=this.lastDir.y;
-        const wdn=Math.hypot(wdx,wdy)||1;
-        const wfx=wdx/wdn,wfy=wdy/wdn;
-        const wperpX=-wfy,wperpY=wfx;
-        const wHalfW=120,wMaxDist=540,wStartX=this.p.x,wStartY=this.p.y;
-        const wHitSet=new Set();
-        const wPos={v:0};
-        const wGfx=this.add.graphics().setDepth(24);
-        this.tweens.add({targets:wPos,v:wMaxDist,duration:950,ease:'Quad.easeOut',
-          onUpdate:()=>{
-            wGfx.clear();
-            const fp=wPos.v;
-            const alpha=Math.max(0,0.85-fp/wMaxDist*0.75);
-            for(let li=-wHalfW;li<=wHalfW;li+=7){
-              const t=1-Math.abs(li)/wHalfW;
-              const bulge=t*t*35;
-              const wx=wStartX+wfx*(fp+bulge)+wperpX*li,wy=wStartY+wfy*(fp+bulge)+wperpY*li;
-              const wbx=wStartX+wfx*(fp+bulge-18*t)+wperpX*li,wby=wStartY+wfy*(fp+bulge-18*t)+wperpY*li;
-              wGfx.lineStyle(2+t*5,0x4488ff,alpha*(0.25+t*0.65));
-              wGfx.lineBetween(wbx,wby,wx,wy);
-              if(t>0.75){wGfx.fillStyle(0xbbddff,alpha*t*0.9);wGfx.fillCircle(wx,wy,2+t*4);}
-            }
-            this.enemies.forEach((e,i)=>{
-              if(!e.alive||wHitSet.has(i))return;
-              const ex=e.x-wStartX,ey=e.y-wStartY;
-              const longD=ex*wfx+ey*wfy;
-              const latD=Math.abs(ex*wperpX+ey*wperpY);
-              if(longD<=fp+28&&longD>=fp-45&&latD<wHalfW){
-                wHitSet.add(i);
-                const fmul=Math.max(0,1-latD/wHalfW);
-                const force=310*fmul;
-                this.tweens.add({targets:e,x:e.x+wfx*force,y:e.y+wfy*force,duration:360,ease:'Cubic.easeOut',onComplete:()=>this.checkEnemyFall(e,i)});
-                this.cameras.main.shake(170*fmul,0.014*fmul);
-                this.showPop(fmul>0.7?'🌊 正中央！最強推力！':'🌊 海浪掃到！');
-              }
-            });
-          },
-          onComplete:()=>wGfx.destroy()});
-        gBurst(this.p.x,this.p.y,20,0x44aaff);
-        this.cameras.main.shake(200,0.014);
-        this.showPop('🦐 衝擊海浪！中央最強！');
+        const _swAimGfx=this.add.graphics().setDepth(24);
+        this.ultState={type:'shrimp',timer:8,phase:'aim',aimTimer:3.0,aimGfx:_swAimGfx};
+        this.cameras.main.shake(120,0.008);
+        this.showPop('🦐 衝擊海浪！蓄力中…按方向鍵調整瞄準！');
         break;}
       case 'beef':{
         const _bDx=this.lastDir.x||(this.lastDir.y?0:1);
@@ -3255,13 +3217,85 @@ class GameScene extends Phaser.Scene {
       us.bombTimer-=dt;
       if(us.bombTimer<=0&&us.bombs>0) this.dropWingBomb();
     } else if(us.type==='shrimp'){
-      us.trailTimer-=dt;
-      if(us.trailTimer<=0){
-        const tp={x:this.p.x,y:this.p.y,a:0.55};const tfx=this.add.graphics().setDepth(21);
-        this.tweens.add({targets:tp,a:0,duration:220,
-          onUpdate:()=>{tfx.clear();tfx.fillStyle(0x44aaff,tp.a);tfx.fillCircle(tp.x,tp.y,9);},
-          onComplete:()=>tfx.destroy()});
-        us.trailTimer=0.055;
+      if(us.phase==='aim'){
+        us.aimTimer-=dt;
+        const _swdx=this.lastDir.x||(this.lastDir.y?0:1),_swdy=this.lastDir.y;
+        const _swdn=Math.hypot(_swdx,_swdy)||1;
+        const _swfx=_swdx/_swdn,_swfy=_swdy/_swdn;
+        const _swpX=-_swfy,_swpY=_swfx;
+        const _swHW=160,_swDist=200;
+        const _swprog=Phaser.Math.Clamp(1-(us.aimTimer/3.0),0,1);
+        const _swFreq=0.8+_swprog*1.8;
+        const _swPulse=Math.sin(this.time.now*0.001*_swFreq*Math.PI*2)*0.5+0.5;
+        const _swA=0.22+_swprog*0.3+_swPulse*0.22;
+        us.aimGfx.clear();
+        for(let li=-_swHW;li<=_swHW;li+=10){
+          const t=1-Math.abs(li)/_swHW;
+          const bulge=t*t*25;
+          us.aimGfx.lineStyle(1+t*2,0x4488ff,_swA*(0.3+t*0.5));
+          us.aimGfx.lineBetween(this.p.x,this.p.y,
+            this.p.x+_swfx*(_swDist+bulge)+_swpX*li,
+            this.p.y+_swfy*(_swDist+bulge)+_swpY*li);
+        }
+        for(let li=-_swHW+5;li<_swHW;li+=5){
+          const t1=1-Math.abs(li)/_swHW, t2=1-Math.abs(li+5)/_swHW;
+          const b1=t1*t1*25,b2=t2*t2*25;
+          us.aimGfx.lineStyle(2+_swprog*2,0x88ccff,_swA*0.85);
+          us.aimGfx.lineBetween(
+            this.p.x+_swfx*(_swDist+b1)+_swpX*li,this.p.y+_swfy*(_swDist+b1)+_swpY*li,
+            this.p.x+_swfx*(_swDist+b2)+_swpX*(li+5),this.p.y+_swfy*(_swDist+b2)+_swpY*(li+5));
+        }
+        if(Math.random()<0.4+_swprog*0.4){
+          const _slt=(Math.random()-0.5)*2*_swHW*0.85;
+          const _sld=Math.random()*_swDist;
+          const _spx=this.p.x+_swfx*_sld+_swpX*_slt,_spy=this.p.y+_swfy*_sld+_swpY*_slt;
+          const _scp={a:0.65};const _scg=this.add.graphics().setDepth(25);
+          this.tweens.add({targets:_scp,a:0,duration:170+Math.random()*100,
+            onUpdate:()=>{_scg.clear();_scg.fillStyle(0x88ddff,_scp.a);_scg.fillCircle(_spx,_spy,2+_scp.a*2);},
+            onComplete:()=>_scg.destroy()});
+        }
+        if(us.aimTimer<=0){
+          const _wdx=this.lastDir.x||(this.lastDir.y?0:1),_wdy=this.lastDir.y;
+          const _wdn=Math.hypot(_wdx,_wdy)||1;
+          const _wfx=_wdx/_wdn,_wfy=_wdy/_wdn;
+          const _wperpX=-_wfy,_wperpY=_wfx;
+          const _wHW=160,_wMaxDist=220,_wSX=this.p.x,_wSY=this.p.y;
+          const _wHitSet=new Set();const _wPos={v:0};const _wGfx=this.add.graphics().setDepth(24);
+          this.tweens.add({targets:_wPos,v:_wMaxDist,duration:650,ease:'Quad.easeOut',
+            onUpdate:()=>{
+              _wGfx.clear();const fp=_wPos.v;
+              const alpha=Math.max(0,0.9-fp/_wMaxDist*0.8);
+              for(let li=-_wHW;li<=_wHW;li+=7){
+                const t=1-Math.abs(li)/_wHW;const bulge=t*t*30;
+                const wx=_wSX+_wfx*(fp+bulge)+_wperpX*li,wy=_wSY+_wfy*(fp+bulge)+_wperpY*li;
+                const wbx=_wSX+_wfx*(fp+bulge-18*t)+_wperpX*li,wby=_wSY+_wfy*(fp+bulge-18*t)+_wperpY*li;
+                _wGfx.lineStyle(2+t*5,0x4488ff,alpha*(0.25+t*0.65));_wGfx.lineBetween(wbx,wby,wx,wy);
+                if(t>0.75){_wGfx.fillStyle(0xbbddff,alpha*t*0.9);_wGfx.fillCircle(wx,wy,2+t*4);}
+              }
+              this.enemies.forEach((e,i)=>{
+                if(!e.alive||_wHitSet.has(i))return;
+                const ex=e.x-_wSX,ey=e.y-_wSY;
+                const longD=ex*_wfx+ey*_wfy,latD=Math.abs(ex*_wperpX+ey*_wperpY);
+                if(longD<=fp+28&&longD>=fp-45&&latD<_wHW){
+                  _wHitSet.add(i);const fmul=Math.max(0,1-latD/_wHW);
+                  this.tweens.add({targets:e,x:e.x+_wfx*280*fmul,y:e.y+_wfy*280*fmul,duration:360,ease:'Cubic.easeOut',onComplete:()=>this.checkEnemyFall(e,i)});
+                  this.cameras.main.shake(150*fmul,0.013*fmul);
+                  this.showPop(fmul>0.7?'🌊 正中央！最強推力！':'🌊 海浪掃到！');
+                }
+              });
+            },onComplete:()=>_wGfx.destroy()});
+          for(let _wg=0;_wg<20;_wg++){
+            const _wgo={px:_wSX,py:_wSY,life:1};const _wang=Math.random()*Math.PI*2,_wdst=55+Math.random()*80;
+            const _wgfx=this.add.graphics().setDepth(24);
+            this.tweens.add({targets:_wgo,px:_wSX+Math.cos(_wang)*_wdst,py:_wSY+Math.sin(_wang)*_wdst,life:0,
+              duration:350+Math.random()*150,ease:'Quad.easeOut',
+              onUpdate:()=>{_wgfx.clear();_wgfx.fillStyle(0x44aaff,_wgo.life*0.9);_wgfx.fillCircle(_wgo.px,_wgo.py,_wgo.life*6+2);},
+              onComplete:()=>_wgfx.destroy()});
+          }
+          this.cameras.main.shake(220,0.016);
+          this.showPop('🦐 放！');
+          this._clearUltState();
+        }
       }
     } else if(us.type==='tofu'){
       us.absorbTimer-=dt;
