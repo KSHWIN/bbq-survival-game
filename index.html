@@ -1001,15 +1001,15 @@ class GameScene extends Phaser.Scene {
     this.heatBarBg=this.add.rectangle(62,36,220,16,0x441100).setOrigin(0,0.5);
     this.heatBarFg=this.add.rectangle(62,36,0,14,0xff4400).setOrigin(0,0.5);
     this.heatTxt  =this.add.text(292,28,'0%',ts(12));
-    this.add.text(12,50,'推擠[S]',ts(12,'#66ccff'));
+    this.add.text(12,50,'推擠[A]',ts(12,'#66ccff'));
     this.pushBarBg=this.add.rectangle(74,58,120,12,0x112244).setOrigin(0,0.5);
     this.pushBarFg=this.add.rectangle(74,58,120,10,0x44aaff).setOrigin(0,0.5);
     this.pushCdTxt=this.add.text(204,50,'Ready!',ts(11,'#66ccff'));
-    this.add.text(12,70,'[空白] '+c.ability,ts(10,'#ffdd44'));
+    this.add.text(12,70,'[S] '+c.ability,ts(10,'#ffdd44'));
     this.abilBarBg=this.add.rectangle(86,80,120,10,0x332200).setOrigin(0,0.5);
     this.abilBarFg=this.add.rectangle(86,80,120,8,0xffaa00).setOrigin(0,0.5);
     this.abilCdTxt=this.add.text(216,70,'Ready!',ts(11,'#ffdd44'));
-    this.add.text(12,93,'[Q] 大絕',ts(10,'#ff88ff'));
+    this.add.text(12,93,'[D] 大絕',ts(10,'#ff88ff'));
     this.ultDots=[];
     for(let u=0;u<3;u++){
       this.ultDots.push(this.add.circle(88+u*18,100,6,0x333333).setDepth(20));
