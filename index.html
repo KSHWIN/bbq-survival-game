@@ -2020,6 +2020,7 @@ class GameScene extends Phaser.Scene {
     // AI
     this.enemies.forEach((e,i)=>{
       if(!e.alive){if(this.enemySprites[i])this.enemySprites[i].setVisible(false);return;}
+      if((e.capsaicinTimer||0)>0) e.capsaicinTimer=Math.max(0,e.capsaicinTimer-dt);
       if((e.stunTimer||0)>0){
         e.stunTimer-=dt;
         e.vx*=0.88;e.vy*=0.88;e.x+=e.vx;e.y+=e.vy;
@@ -2099,7 +2100,8 @@ class GameScene extends Phaser.Scene {
         e.vy+=(edy/edist)*0.20;
       }
       const espd=Math.hypot(e.vx,e.vy)||1;
-      const maxSpd=(e.charging?4.5:2.8)*sSlow*(onOil?0.7:1);
+      const capSlow=(e.capsaicinTimer||0)>0?0.25:1.0;
+      const maxSpd=(e.charging?4.5:2.8)*sSlow*capSlow*(onOil?0.7:1);
       if(espd>maxSpd){e.vx=(e.vx/espd)*maxSpd;e.vy=(e.vy/espd)*maxSpd;}
       // 推人：找最近對象（玩家或其他 AI 都算）
       const pushCd=[5.0,3.0,2.0][diff];
