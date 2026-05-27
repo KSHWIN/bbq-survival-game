@@ -969,9 +969,11 @@ class GameScene extends Phaser.Scene {
     // 玩家
     this.p={x:G.x+G.w/2, y:G.y+G.h/2+60};
     const SS=0.26, ES=0.23;  // sprite scale (300px native → ~78px / ~69px)
+    const _wScale=w=>0.6+(w||1.0)*0.4;  // weight → size factor（力量越大體型越大）
+    const _pSS=SS*_wScale(c.weight);
     this.playerSprite=this.textures.exists(c.img)
-      ? this.add.image(this.p.x,this.p.y,c.img).setScale(SS).setDepth(10) : null;
-    if(this.playerSprite) this.playerSprite.baseScale=SS;
+      ? this.add.image(this.p.x,this.p.y,c.img).setScale(_pSS).setDepth(10) : null;
+    if(this.playerSprite) this.playerSprite.baseScale=_pSS;
     this.sweatTxt=this.add.text(0,0,'',{fontSize:'12px',fontFamily:'sans-serif'}).setDepth(20).setVisible(false);
 
     // 廚師
@@ -984,12 +986,12 @@ class GameScene extends Phaser.Scene {
     this.enemies=aiChars.map((ch,i)=>({
       x:EPOS[i].x, y:EPOS[i].y, r:18,
       vx:EPOS[i].vx, vy:EPOS[i].vy,
-      heat:0, alive:true, label:ch.name, img:ch.img,
+      heat:0, alive:true, label:ch.name, img:ch.img, weight:ch.weight||1.0,
       chargeTimer:1.5+Math.random()*2, charging:false, chDx:1, chDy:0, chargeTime:0,
       pushTimer:3+Math.random()*3, abilTimer:5+Math.random()*4, abilActive:false,
     }));
     this.enemySprites=this.enemies.map(e=>
-      this.textures.exists(e.img) ? this.add.image(e.x,e.y,e.img).setScale(ES).setDepth(9) : null
+      this.textures.exists(e.img) ? this.add.image(e.x,e.y,e.img).setScale(ES*_wScale(e.weight)).setDepth(9) : null
     );
     this.enemyFx=this.enemies.map(()=>this.add.text(0,0,'').setFontSize(14).setDepth(20).setVisible(false));
 
@@ -3407,7 +3409,7 @@ class GameScene extends Phaser.Scene {
       if(this.playerSprite)this.playerSprite.setPosition(this.p.x,this.p.y);
     }
     if(this.playerSprite){
-      const sc=this.charData.scale||1;
+      const sc=this.playerSprite.baseScale||0.26;
       this.tweens.add({targets:this.playerSprite,scaleX:sc,scaleY:sc,alpha:1,duration:300});
       this.playerSprite.clearTint();
     }
