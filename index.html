@@ -3359,14 +3359,30 @@ class GameScene extends Phaser.Scene {
 
   updateUltOrbs(dt){
     this.ultOrbs=this.ultOrbs.filter(orb=>{
-      orb.life-=dt; orb.ph+=dt*3;
-      const glow=0.5+0.5*Math.sin(orb.ph);
       orb.gfx.clear();
-      orb.gfx.fillStyle(0xdd88ff,0.2+glow*0.3); orb.gfx.fillCircle(orb.x,orb.y,18+glow*4);
-      orb.gfx.fillStyle(0xffffff,0.95);          orb.gfx.fillCircle(orb.x,orb.y,6);
-      orb.gfx.lineStyle(2,0xff88ff,0.55+glow*0.45);
-      orb.gfx.strokeCircle(orb.x,orb.y,13+glow*3);
+      if(orb.preSpawn){
+        orb.preTimer-=dt;
+        if(orb.preTimer<=0) orb.preSpawn=false;
+        const freq=0.8+(1.2*(1-Math.max(0,orb.preTimer)/3.0));
+        orb.ph=(orb.ph||0)+dt*freq*Math.PI*2;
+        const glow=0.5+0.5*Math.sin(orb.ph);
+        orb.gfx.fillStyle(0xcc88ff,glow*0.45);
+        orb.gfx.fillCircle(orb.x,orb.y,24+glow*6);
+        return true;
+      }
+      orb.life-=dt;
       if(orb.life<=0){orb.gfx.destroy();return false;}
+      orb.ph+=dt*3;
+      orb.particleAngle+=dt*2;
+      const glow=0.5+0.5*Math.sin(orb.ph);
+      orb.gfx.fillStyle(0xdd88ff,0.15+glow*0.25); orb.gfx.fillCircle(orb.x,orb.y,22+glow*5);
+      orb.gfx.fillStyle(0xffffff,0.95); orb.gfx.fillCircle(orb.x,orb.y,6);
+      orb.gfx.lineStyle(2,0xff88ff,0.55+glow*0.45); orb.gfx.strokeCircle(orb.x,orb.y,13+glow*3);
+      for(let pi=0;pi<6;pi++){
+        const a=orb.particleAngle+pi*Math.PI*2/6;
+        orb.gfx.fillStyle(0xffffff,0.7+glow*0.25);
+        orb.gfx.fillCircle(orb.x+Math.cos(a)*30,orb.y+Math.sin(a)*30,4);
+      }
       if(Math.hypot(this.p.x-orb.x,this.p.y-orb.y)<22&&this.ultCharge<this.ultMax){
         this.ultCharge++;
         this.updateUltUI();
