@@ -2859,13 +2859,13 @@ class GameScene extends Phaser.Scene {
     };
     switch(ck){
       case 'pork':{
-        // 豬油災難：1.8倍體型＋無敵＋移動留油漬＋4倍推力 (5秒)
-        this.ultState={type:'pork',timer:5,invincible:true,oilTrail:true,trailTimer:0,pushMul:4,spdMul:1.2};
+        const _pGfx=this.add.graphics().setDepth(26);
+        this.ultState={type:'pork',timer:5,invincible:true,pushMul:4,spdMul:1.0,sprayTimer:0,projs:[],projGfx:_pGfx};
         if(this.playerSprite){this.tweens.add({targets:this.playerSprite,scaleX:1.8,scaleY:1.8,duration:300});this.playerSprite._ultScale=1.8;}
         this.activeEffects.foil=Math.max(this.activeEffects.foil,5.2);
         gBurst(this.p.x,this.p.y,28,0xffcc00);
         this.cameras.main.shake(320,0.020);
-        this.showPop('🐷 豬油災難！無敵＋4倍推力！移動留油漬！');
+        this.showPop('🐷 油爆四射！無敵＋四方亂噴豬油5秒！');
         break;}
       case 'shrimp':{
         // 衝擊海浪：朝面對方向推進，中心推力強，邊緣弱
@@ -3066,18 +3066,31 @@ class GameScene extends Phaser.Scene {
     if(!us){return;}
     us.timer-=dt;
     if(us.type==='pork'){
-      us.trailTimer-=dt;
-      if(us.trailTimer<=0&&(this.lastDir.x||this.lastDir.y)){
-        this.oilSlicks.push({x:this.p.x,y:this.p.y,r:32,life:6,ph:Math.random()*Math.PI*2});
-        us.trailTimer=0.15;
+      us.sprayTimer-=dt;
+      if(us.sprayTimer<=0){
+        for(let _pi=0;_pi<3;_pi++){
+          const _pa=Math.random()*Math.PI*2;
+          const _ps=190+Math.random()*160;
+          us.projs.push({x:this.p.x,y:this.p.y,vx:Math.cos(_pa)*_ps,vy:Math.sin(_pa)*_ps,dist:0,maxDist:100+Math.random()*90});
+        }
+        us.sprayTimer=0.18;
       }
-      if(Math.random()<0.4){
-        const ang=Math.random()*Math.PI*2,r=25+Math.random()*22;
-        const pg={px:this.p.x+Math.cos(ang)*r,py:this.p.y+Math.sin(ang)*r,life:1};const pf=this.add.graphics().setDepth(26);
-        this.tweens.add({targets:pg,life:0,duration:240,
-          onUpdate:()=>{pf.clear();pf.fillStyle(0xffcc00,pg.life*0.7);pf.fillCircle(pg.px,pg.py,3+pg.life*4);},
-          onComplete:()=>pf.destroy()});
-      }
+      const _pg=us.projGfx; _pg.clear();
+      us.projs=us.projs.filter(_pr=>{
+        const _pdt=dt;
+        _pr.x+=_pr.vx*_pdt; _pr.y+=_pr.vy*_pdt; _pr.dist+=Math.hypot(_pr.vx,_pr.vy)*_pdt;
+        _pg.fillStyle(0xffaa00,0.9); _pg.fillCircle(_pr.x,_pr.y,5);
+        _pg.fillStyle(0xffee88,0.55); _pg.fillCircle(_pr.x-_pr.vx*_pdt*0.9,_pr.y-_pr.vy*_pdt*0.9,3);
+        if(_pr.dist>=_pr.maxDist){
+          this.oilSlicks.push({x:_pr.x,y:_pr.y,r:24+Math.random()*14,life:5,ph:Math.random()*Math.PI*2});
+          const _sp={v:1};const _sg=this.add.graphics().setDepth(5);
+          this.tweens.add({targets:_sp,v:0,duration:320,ease:'Quad.easeOut',
+            onUpdate:()=>{_sg.clear();_sg.fillStyle(0xffcc00,_sp.v*0.85);_sg.fillCircle(_pr.x,_pr.y,_sp.v*20);},
+            onComplete:()=>_sg.destroy()});
+          return false;
+        }
+        return true;
+      });
     } else if(us.type==='mushroom'){
       // 每 0.35 秒在玩家周圍噴出一朵霧氣
       us.fogTimer-=dt;
@@ -3285,6 +3298,7 @@ class GameScene extends Phaser.Scene {
     if(us.spinGfx) us.spinGfx.destroy();
     if(us.aimGfx) us.aimGfx.destroy();
     if(us.nodeGfx) us.nodeGfx.destroy();
+    if(us.projGfx) us.projGfx.destroy();
     if(us.type==='wing'&&us.flying){
       this.p.x=Phaser.Math.Clamp(us.aimX,G.x+25,G.x+G.w-25);
       this.p.y=Phaser.Math.Clamp(us.aimY,G.y+25,G.y+G.h-25);
