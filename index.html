@@ -452,8 +452,8 @@ class SelectScene extends Phaser.Scene {
       corn:'爆米花連炸',wing:'旋風疾飛',shrimp:'衝擊浪潮',
       tofu:'冷卻護盾',bacon:'煙燻覆蓋',pepper:'辣椒震波',saury:'魚骨連射'};
     const UD={
-      pork:'全場鋪滿油漬，敵人踩到即失控滑行、難以操控',
-      beef:'蓄力 1.2 秒後，沿方向高速衝刺，推力大增，衝飛沿路敵人',
+      pork:'持續5秒向四方亂噴豬油，落地形成油漬，敵人踩到即失控滑行',
+      beef:'蓄力3秒後沿方向高速衝鋒，撞到敵人大幅往旁邊彈出',
       mushroom:'孢子向外噴散，霧氣逐層擴張，1.1 秒後暈眩全場敵人',
       corn:'亂射 22 顆爆米花顆粒，射中敵人即動彈不得',
       wing:'速度爆升 1.8 倍、衝撞推力大增，持續 5 秒',
@@ -2912,16 +2912,14 @@ class GameScene extends Phaser.Scene {
         this.showPop('🦐 衝擊海浪！中央最強！');
         break;}
       case 'beef':{
-        // 鋼鐵熟度：熟度凍結＋90%擊退抵抗＋衝撞震盪波 (6秒)
-        this.ultState={type:'beef',timer:6,heatStop:true,knockRes:0.1};
-        for(let ci=0;ci<8;ci++){const ang=ci*Math.PI/4;const crk={r:0};const crkg=this.add.graphics().setDepth(24);
-          this.tweens.add({targets:crk,r:1,duration:500+ci*40,ease:'Quad.easeOut',
-            onUpdate:()=>{crkg.clear();crkg.lineStyle(3*(1-crk.r*0.5),0xccaa55,1-crk.r*0.7);
-              crkg.lineBetween(this.p.x,this.p.y,this.p.x+Math.cos(ang)*crk.r*90,this.p.y+Math.sin(ang)*crk.r*90);},
-            onComplete:()=>crkg.destroy()});}
-        gBurst(this.p.x,this.p.y,20,0xccaa55);
-        this.cameras.main.shake(300,0.018);
-        this.showPop('🥩 鋼鐵熟度！熟度凍結＋90%擊退抵抗！6秒！');
+        const _bDx=this.lastDir.x||(this.lastDir.y?0:1);
+        const _bDy=this.lastDir.y;
+        const _bDn=Math.hypot(_bDx,_bDy)||1;
+        const _bAimGfx=this.add.graphics().setDepth(24);
+        this.ultState={type:'beef',timer:8,phase:'aim',aimTimer:3.0,
+          dx:_bDx/_bDn,dy:_bDy/_bDn,aimGfx:_bAimGfx,hitSet:new Set()};
+        this.cameras.main.shake(150,0.010);
+        this.showPop('🥩 鐵板衝鋒！蓄力中…');
         break;}
       case 'mushroom':{
         // 孢子迷霧：持續擴散10秒，敵人接觸累積1.8秒後定身
@@ -3091,6 +3089,76 @@ class GameScene extends Phaser.Scene {
         }
         return true;
       });
+    } else if(us.type==='beef'){
+      if(us.phase==='aim'){
+        us.aimTimer-=dt;
+        const _bDist=350;
+        const _btX=Phaser.Math.Clamp(this.p.x+us.dx*_bDist,G.x+25,G.x+G.w-25);
+        const _btY=Phaser.Math.Clamp(this.p.y+us.dy*_bDist,G.y+25,G.y+G.h-25);
+        const _bprog=Phaser.Math.Clamp(1-(us.aimTimer/3.0),0,1);
+        const _bA=0.3+_bprog*0.65;
+        us.aimGfx.clear();
+        us.aimGfx.lineStyle(8+_bprog*6,0xff6600,_bA*0.28);
+        us.aimGfx.lineBetween(this.p.x,this.p.y,_btX,_btY);
+        us.aimGfx.lineStyle(2+_bprog*4,_bprog>0.7?0xffff88:0xffaa00,_bA);
+        us.aimGfx.lineBetween(this.p.x,this.p.y,_btX,_btY);
+        us.aimGfx.fillStyle(0xffaa00,_bA*0.85);
+        us.aimGfx.fillCircle(_btX,_btY,5+_bprog*7);
+        if(Math.random()<0.45+_bprog*0.45){
+          const _bt=Math.random();
+          const _bpx=this.p.x+(_btX-this.p.x)*_bt,_bpy=this.p.y+(_btY-this.p.y)*_bt;
+          const _bcp={a:0.7};const _bcg=this.add.graphics().setDepth(25);
+          this.tweens.add({targets:_bcp,a:0,duration:150+Math.random()*100,
+            onUpdate:()=>{_bcg.clear();_bcg.fillStyle(0xff9900,_bcp.a);_bcg.fillCircle(_bpx,_bpy,2+_bcp.a*3);},
+            onComplete:()=>_bcg.destroy()});
+        }
+        if(us.aimTimer<=0){
+          us.phase='dash'; us.flying=true; us.aimGfx.clear();
+          us.targetX=_btX; us.targetY=_btY; us.dashSpd=900;
+          this.cameras.main.shake(260,0.022);
+          const _bdf={r:0};const _bdg=this.add.graphics().setDepth(27);
+          this.tweens.add({targets:_bdf,r:1,duration:200,ease:'Quad.easeOut',
+            onUpdate:()=>{_bdg.clear();_bdg.lineStyle(8*(1-_bdf.r),0xff8800,1-_bdf.r);_bdg.strokeCircle(this.p.x,this.p.y,_bdf.r*70);},
+            onComplete:()=>_bdg.destroy()});
+          this.showPop('🥩 衝！');
+        }
+      } else if(us.phase==='dash'){
+        const _btx=us.targetX-this.p.x,_bty=us.targetY-this.p.y;
+        const _bdist=Math.hypot(_btx,_bty);
+        const _bstep=us.dashSpd*dt;
+        if(_bdist<=_bstep){
+          this.p.x=us.targetX; this.p.y=us.targetY;
+          if(this.playerSprite)this.playerSprite.setPosition(this.p.x,this.p.y);
+          this._clearUltState();
+        } else {
+          this.p.x+=_btx/_bdist*_bstep; this.p.y+=_bty/_bdist*_bstep;
+          if(this.playerSprite)this.playerSprite.setPosition(this.p.x,this.p.y);
+          if(Math.random()<0.7){
+            const _btr={a:0.8};const _btg=this.add.graphics().setDepth(21);
+            const _btpx=this.p.x,_btpy=this.p.y;
+            this.tweens.add({targets:_btr,a:0,duration:110,
+              onUpdate:()=>{_btg.clear();_btg.fillStyle(0xff8800,_btr.a);_btg.fillCircle(_btpx,_btpy,10+_btr.a*6);},
+              onComplete:()=>_btg.destroy()});
+          }
+          this.enemies.forEach((e,i)=>{
+            if(!e.alive||us.hitSet.has(i))return;
+            if(Math.hypot(this.p.x-e.x,this.p.y-e.y)<38){
+              us.hitSet.add(i);
+              const _bperpX=-us.dy,_bperpY=us.dx;
+              const _bdot=(e.x-this.p.x)*_bperpX+(e.y-this.p.y)*_bperpY;
+              const _bsx=_bdot>=0?_bperpX:-_bperpX,_bsy=_bdot>=0?_bperpY:-_bperpY;
+              this.tweens.add({targets:e,x:e.x+_bsx*380,y:e.y+_bsy*380,duration:280,ease:'Cubic.easeOut',
+                onComplete:()=>this.checkEnemyFall(e,i)});
+              const _bhf={r:0};const _bhg=this.add.graphics().setDepth(26);
+              this.tweens.add({targets:_bhf,r:1,duration:200,
+                onUpdate:()=>{_bhg.clear();_bhg.lineStyle(5*(1-_bhf.r),0xffaa00,1-_bhf.r);_bhg.strokeCircle(e.x,e.y,_bhf.r*45);},
+                onComplete:()=>_bhg.destroy()});
+              this.cameras.main.shake(160,0.014);
+              this.showPop('🥩 側飛！');
+            }
+          });
+        }
+      }
     } else if(us.type==='mushroom'){
       // 每 0.35 秒在玩家周圍噴出一朵霧氣
       us.fogTimer-=dt;
