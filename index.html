@@ -461,7 +461,7 @@ class SelectScene extends Phaser.Scene {
       tofu:'瞬間降低熱度 70%，展開護盾抵擋後續傷害',
       bacon:'全場煙霧瀰漫，所有敵人速度減半，持續 5 秒',
       pepper:'強力衝擊圓環向外爆發，暈眩全場敵人 2.5 秒',
-      saury:'連續 3 次自動鎖定最近敵人，高速衝刺撞擊'
+      saury:'高速彈珠模式！在場內瘋狂亂彈，碰到即飛出！'
     };
     this.abilNameTxt.setText('❆ '+c.name+'「'+c.ability+'」');
     this.abilDescTxt.setText(c.abilityDesc);
@@ -2988,20 +2988,30 @@ class GameScene extends Phaser.Scene {
         this.showPop('💧 吸熱冰封！熟度上限200%！吸熱並凍結！');
         break;}
       case 'bacon':{
-        // 死亡電鋸：高速旋轉＋摩擦傷害＋每秒+熟度 (5秒)
-        this.ultState={type:'bacon',timer:5,spinning:true,spinAngle:0,heatTimer:0,spinGfx:this.add.graphics().setDepth(25)};
-        if(this.playerSprite)this.playerSprite.setTint(0xff6600);
-        this.cameras.main.shake(220,0.014);
-        this.showPop('🥓 死亡電鋸！高速旋轉＋摩擦傷害5秒！');
+        this.enemyCC.slow=Math.max(this.enemyCC.slow,9);
+        for(let si=0;si<12;si++){
+          const sx=G.x+50+Math.random()*(G.w-100);
+          const sy=G.y+50+Math.random()*(G.h-100);
+          this.time.delayedCall(si*70,()=>{
+            if(!this.alive) return;
+            const smoke={v:0};const sfx=this.add.graphics().setDepth(24);
+            this.tweens.add({targets:smoke,v:1,duration:900,ease:'Quad.easeInOut',
+              onUpdate:()=>{sfx.clear();const a=smoke.v>0.5?1-smoke.v*1.6:smoke.v*1.6;
+                sfx.fillStyle(0xaa7744,a*0.4);sfx.fillCircle(sx,sy,smoke.v*52);
+                sfx.fillStyle(0x886633,a*0.25);sfx.fillCircle(sx+14,sy-10,smoke.v*36);},
+              onComplete:()=>sfx.destroy()});
+          });
+        }
+        this.showPop('🥓 煙燻覆蓋！全場減速9秒！');
         break;}
       case 'saury':{
         // 魚骨連射：彈珠模式，自動衝撞邊緣彈來彈去 5 秒，碰到人立刻飛出
-        this.ultState={type:'saury',timer:5,vx:0,vy:0,speed:0,hitSet:new Set()};
+        this.ultState={type:'saury',timer:8,vx:0,vy:0,speed:0,hitSet:new Set()};
         // 初始方向
         const _sIDir={x:this.lastDir.x||1,y:this.lastDir.y||0};
         const _sId=Math.hypot(_sIDir.x,_sIDir.y)||1;
         this.ultState.vx=_sIDir.x/_sId; this.ultState.vy=_sIDir.y/_sId;
-        this.ultState.speed=340;
+        this.ultState.speed=500;
         if(this.playerSprite)this.tweens.add({targets:this.playerSprite,scaleX:1.15,scaleY:1.15,tint:0xeeeeff,duration:200});
         // 初始衝擊波
         const _sRing={r:0};const _sRg=this.add.graphics().setDepth(24);
