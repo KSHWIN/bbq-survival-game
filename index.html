@@ -3547,6 +3547,14 @@ class GameScene extends Phaser.Scene {
       if(os.life<=0) return false;
       const fadeA=Math.min(1,os.life/0.5);
       const shimmer=0.5+0.5*Math.sin(os.ph*2.5);
+      if(os.small){
+        const sa=Math.min(1,os.life/0.4)*fadeA;
+        g.fillStyle(0xff9900,sa*0.55); g.fillCircle(os.x,os.y,os.r);
+        g.lineStyle(1.5,0xffcc00,sa*0.45); g.strokeCircle(os.x,os.y,os.r+1);
+        if(Math.hypot(this.p.x-os.x,this.p.y-os.y)<os.r)
+          this.activeEffects.oilSlick=Math.max(this.activeEffects.oilSlick,0.5);
+        return true;
+      }
       if(os.rand){
         // 彩虹油光效果（隨機油漬）
         const sR=0.45+0.35*Math.sin(os.ph*2.8);
@@ -3653,11 +3661,17 @@ class GameScene extends Phaser.Scene {
       const ang=Math.atan2(dy||0,dx||1)+(Math.random()-0.5)*2.2;
       const go={px:x,py:y,life:1}; const gfx=this.add.graphics().setDepth(26);
       const spd=55+Math.random()*110;
-      this.tweens.add({targets:go,px:x+Math.cos(ang)*spd,py:y+Math.sin(ang)*spd,life:0,
+      const lx=x+Math.cos(ang)*spd, ly=y+Math.sin(ang)*spd;
+      this.tweens.add({targets:go,px:lx,py:ly,life:0,
         duration:300+Math.random()*200,ease:'Quad.easeOut',
-        onUpdate:()=>{gfx.clear();gfx.fillStyle(0xffcc44,go.life*0.88);gfx.fillCircle(go.px,go.py,2.5+go.life*4);
-          if(go.life>0.4){gfx.fillStyle(0xff8800,go.life*0.5);gfx.fillCircle(go.px+1,go.py-1,go.life*2.5);}},
-        onComplete:()=>gfx.destroy()});
+        onUpdate:()=>{gfx.clear();gfx.fillStyle(0xff9900,go.life*0.92);gfx.fillCircle(go.px,go.py,2.5+go.life*4);
+          if(go.life>0.4){gfx.fillStyle(0xffcc00,go.life*0.6);gfx.fillCircle(go.px+1,go.py-1,go.life*2.5);}},
+        onComplete:()=>{
+          gfx.destroy();
+          if(inGrill(lx,ly)){
+            this.oilSlicks.push({x:lx,y:ly,r:12,life:2.0,ph:Math.random()*Math.PI*2,small:true});
+          }
+        }});
     }
   }
 }
