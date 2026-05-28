@@ -139,6 +139,86 @@ const IMG = {
   </style>
 </head>
 <body>
+<!-- ── Lobby Overlay ─────────────────────────────── -->
+<div id="lobby-overlay">
+  <!-- Screen: Landing -->
+  <div id="screen-landing" class="lobby-card">
+    <div class="lobby-title">🥩 烤肉求生</div>
+    <div class="lobby-sub">選擇遊戲模式</div>
+    <button class="lobby-btn" onclick="Lobby.showSingle()">🎮 單人遊玩</button>
+    <button class="lobby-btn" onclick="Lobby.showCreate()">🏠 開房間（主機）</button>
+    <button class="lobby-btn secondary" onclick="Lobby.showJoin()">🚪 加入房間</button>
+  </div>
+
+  <!-- Screen: Create Room -->
+  <div id="screen-create" class="lobby-card" style="display:none">
+    <div class="lobby-title">開房間</div>
+    <label class="lobby-label">你的暱稱</label>
+    <input class="lobby-input" id="create-nickname" placeholder="輸入暱稱" maxlength="12">
+    <label class="lobby-label">選擇角色</label>
+    <div class="wr-chars" id="create-char-list"></div>
+    <div class="lobby-error" id="create-error"></div>
+    <button class="lobby-btn" onclick="Lobby.createRoom()">建立房間</button>
+    <button class="lobby-btn secondary" onclick="Lobby.showLanding()">← 返回</button>
+  </div>
+
+  <!-- Screen: Join Room -->
+  <div id="screen-join" class="lobby-card" style="display:none">
+    <div class="lobby-title">加入房間</div>
+    <label class="lobby-label">房間代碼（6碼）</label>
+    <input class="lobby-input" id="join-code" placeholder="例：BBQ42K" maxlength="6"
+      style="text-transform:uppercase;letter-spacing:0.15em;font-size:1.3rem">
+    <label class="lobby-label">你的暱稱</label>
+    <input class="lobby-input" id="join-nickname" placeholder="輸入暱稱" maxlength="12">
+    <label class="lobby-label">選擇角色</label>
+    <div class="wr-chars" id="join-char-list"></div>
+    <div class="lobby-error" id="join-error"></div>
+    <button class="lobby-btn" onclick="Lobby.joinRoom()">加入房間</button>
+    <button class="lobby-btn secondary" onclick="Lobby.showLanding()">← 返回</button>
+  </div>
+
+  <!-- Screen: Waiting Room -->
+  <div id="screen-waiting" class="lobby-card" style="display:none;max-width:600px">
+    <div class="lobby-title">等待室</div>
+    <div class="wr-code" id="wr-room-code" title="點擊複製" onclick="Lobby.copyCode()">------</div>
+    <div class="wr-code-hint">點擊房間代碼可複製，分享給朋友</div>
+
+    <label class="lobby-label">玩家列表</label>
+    <div class="wr-players" id="wr-player-list"></div>
+
+    <label class="lobby-label">選擇角色</label>
+    <div class="wr-chars" id="wr-char-list"></div>
+
+    <div id="wr-team-row" style="display:none;margin-bottom:14px">
+      <label class="lobby-label">我的隊伍</label>
+      <button class="team-toggle red" id="wr-team-btn" onclick="Lobby.toggleTeam()">紅隊</button>
+    </div>
+
+    <div class="wr-settings" id="wr-settings">
+      <label class="lobby-label">🔧 房間設定</label>
+      <div class="wr-setting-row">
+        <span class="wr-setting-label">人數上限（AI 補足空位）</span>
+        <button class="wr-toggle" onclick="Lobby.adjMax(-1)">−</button>
+        <span class="wr-setting-val" id="wr-max-val">4</span>
+        <button class="wr-toggle" onclick="Lobby.adjMax(+1)">+</button>
+      </div>
+      <div class="wr-setting-row">
+        <span class="wr-setting-label">遊戲模式</span>
+        <button class="wr-toggle" id="wr-mode-btn" onclick="Lobby.toggleMode()">個人制</button>
+      </div>
+      <div class="wr-setting-row">
+        <span class="wr-setting-label">大絕招（一開始就可用）</span>
+        <button class="wr-toggle" id="wr-ult-btn" onclick="Lobby.toggleUlt()">關</button>
+      </div>
+    </div>
+
+    <div class="lobby-error" id="wr-error"></div>
+    <button class="lobby-btn" id="wr-start-btn" onclick="Lobby.startGame()" style="display:none">▶ 開始遊戲（主機）</button>
+    <div id="wr-waiting-msg" style="text-align:center;color:#886644;font-size:0.9rem">等待主機開始遊戲…</div>
+  </div>
+</div>
+<!-- ── / Lobby Overlay ─────────────────────────────── -->
+
 <div id="game"></div>
 <div id="info">↑↓←→ 移動 &nbsp;|&nbsp; A 推擊 &nbsp;|&nbsp; S 技能 &nbsp;|&nbsp; D 大絕 &nbsp;|&nbsp; R 重開 &nbsp;|&nbsp; ESC 返回選角</div>
 <script>
