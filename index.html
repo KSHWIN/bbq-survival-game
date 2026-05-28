@@ -916,6 +916,7 @@ class GameScene extends Phaser.Scene {
     this.oilLayer=this.add.graphics().setDepth(3);
     this.randOilTimer=12+Math.random()*6;
     this.flares=[]; this.flareTimer=15+Math.random()*5;
+    this.heatZones=[];
     this.runPhase=0; this.bgmEvent=null;
     this.tilt=null; this.tiltTimer=14;
     this.tiltInterval=()=>(11+Math.random()*8)/this.levelData.tiltMod;
@@ -963,6 +964,7 @@ class GameScene extends Phaser.Scene {
     this.shrinkLayer=this.add.graphics().setDepth(4);
     this.holeLayer  =this.add.graphics().setDepth(5);
     this.flareLayer =this.add.graphics().setDepth(6);
+    this.heatLayer  =this.add.graphics().setDepth(5);
     // 關卡專屬背景（lv2_bg_full / lv3_bg_full / lv4_bg_full），fallback 通用背景
     const _lvBgKey=this.levelData.key+'_bg_full'; // 'lv2_bg_full' / 'lv3_bg_full' / 'lv4_bg_full'
     const _bgKey=this.textures.exists(_lvBgKey)?_lvBgKey
