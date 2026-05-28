@@ -1072,7 +1072,7 @@ class SelectScene extends Phaser.Scene {
 
 class GameScene extends Phaser.Scene {
   constructor(){ super('Game'); }
-  init(data){ this.charData=data.char||this.charData||CHARS[0]; this.levelData=data.level||this.levelData||LEVELS[0]; this.enemyCnt=data.enemyCnt||2; this.aiDiff=data.aiDiff??1; }
+  init(data){ this.charData=data.char||this.charData||CHARS[0]; this.levelData=data.level||this.levelData||LEVELS[0]; this.enemyCnt=data.enemyCnt||2; this.aiDiff=data.aiDiff??1; this.multiplay=data.multiplay||false; this.syncTimer=0; }
 
   create(){
     const c=this.charData;
@@ -1098,6 +1098,9 @@ class GameScene extends Phaser.Scene {
     const AC=window.AudioContext||window.webkitAudioContext;
     this.ac=AC?new AC():null;
     this.time.delayedCall(200,()=>this.startBGM());
+    this.otherPlayers={};
+    this.otherLayer=this.add.graphics().setDepth(18);
+    if(this.multiplay) this._initMultiplayer();
     this.forkInterval=()=>(5+Math.random()*4)/this.levelData.forkMod;
 
     // 火焰：動態出現/消失循環（cooldown→warning→active→dying→cooldown）
@@ -1890,6 +1893,36 @@ class GameScene extends Phaser.Scene {
     if(Phaser.Input.Keyboard.JustDown(this.keys.restart)){this.scene.restart();return;}
     if(Phaser.Input.Keyboard.JustDown(this.keys.back)){this.scene.start('Select');return;}
     if(!this.alive) return;
+
+    // 多人同步（20Hz）
+    if(this.multiplay&&window.MP&&window.MP.socket){
+      this.syncTimer=(this.syncTimer||0)+dt;
+      if(this.syncTimer>=0.05){
+        this.syncTimer=0;
+        window.MP.socket.emit('player_update',{
+          x:this.p.x, y:this.p.y,
+          alive:this.alive, hp:Math.max(0,100-this.heat),
+          charKey:this.charData.key,
+          team:window.MP.myTeam||'red',
+          nickname:window.MP.myNickname||'?',
+          facing:this.lastDir,
+          ultActive:!!(this.ultActive),
+        });
+      }
+      if(this.otherLayer) this.otherLayer.clear();
+      Object.values(this.otherPlayers||{}).forEach(op=>{
+        const d=op.data; if(!d||!d.alive) return;
+        const col=d.team==='blue'?0x4488ff:d.team==='red'?0xff4444:0xffdd88;
+        if(this.otherLayer){
+          this.otherLayer.fillStyle(col,0.85); this.otherLayer.fillCircle(d.x,d.y,16);
+          this.otherLayer.lineStyle(2,0xffffff,0.6); this.otherLayer.strokeCircle(d.x,d.y,16);
+          const hpFrac=Math.max(0,(d.hp||100))/100;
+          this.otherLayer.fillStyle(0x000000,0.5); this.otherLayer.fillRect(d.x-18,d.y-38,36,5);
+          this.otherLayer.fillStyle(hpFrac>0.5?0x44ff88:0xffaa00,0.9); this.otherLayer.fillRect(d.x-18,d.y-38,Math.round(36*hpFrac),5);
+        }
+        if(op.nm) op.nm.setPosition(d.x,d.y-26);
+      });
+    }
 
     // 移動（方向鍵）
     // 安全機制：衝刺超過 0.6 秒強制結束
@@ -3804,6 +3837,37 @@ class GameScene extends Phaser.Scene {
     });
   }
 
+  _initMultiplayer(){
+    const s=window.MP.socket; if(!s) return;
+    s.off('game_state'); s.off('game_event'); s.off('player_disconnected');
+    s.on('game_state',(stateMap)=>{
+      Object.entries(stateMap).forEach(([id,snap])=>{
+        if(id===s.id) return;
+        if(!this.otherPlayers[id]){
+          const gfx=this.add.graphics().setDepth(18);
+          const nm=this.add.text(0,-30,snap.nickname||'?',{fontSize:'11px',color:'#ffdd88',fontFamily:'sans-serif',stroke:'#000000',strokeThickness:3}).setOrigin(0.5).setDepth(19);
+          this.otherPlayers[id]={gfx,nm,data:snap};
+        } else {
+          this.otherPlayers[id].data=snap;
+        }
+      });
+      Object.keys(this.otherPlayers).forEach(id=>{
+        if(!stateMap[id]){ this.otherPlayers[id].gfx.destroy(); this.otherPlayers[id].nm.destroy(); delete this.otherPlayers[id]; }
+      });
+    });
+    s.on('player_disconnected',({id})=>{
+      if(this.otherPlayers[id]){ this.otherPlayers[id].gfx.destroy(); this.otherPlayers[id].nm.destroy(); delete this.otherPlayers[id]; }
+    });
+    s.on('game_event',(evt)=>{
+      if(evt.type==='player_eliminated'&&evt.from!==s.id){
+        this.add.text(W/2,H/2-50,`${evt.nickname||'玩家'} 淘汰！`,{
+          fontSize:'22px',color:'#ff4444',fontFamily:'sans-serif',stroke:'#000',strokeThickness:4
+        }).setOrigin(0.5).setDepth(50);
+      }
+    });
+    if(window.MP.settings&&window.MP.settings.ultFromStart) this.ultReady=true;
+  }
+
   spawnRandOilSlick(){
     if(this.oilSlicks.filter(os=>os.rand).length>=3) return;
     const x=G.x+70+Math.random()*(G.w-140), y=G.y+70+Math.random()*(G.h-140);
@@ -3901,7 +3965,7 @@ class GameScene extends Phaser.Scene {
   }
 }
 
-new Phaser.Game({
+window._phaserGame = new Phaser.Game({
   type: Phaser.AUTO,
   input: { keyboard: { capture: [38,40,37,39,32,83,82,27] } }, // 阻止瀏覽器攔截↑↓←→SpaceSREsc
   width: W, height: H,
