@@ -180,10 +180,10 @@ const IMG = {
 .wr-team-bar { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid rgba(255,102,0,0.2); margin-bottom: 8px; }
 .wr-team-bar .lobby-label { margin-bottom: 0; white-space: nowrap; }
 .wr-team-btns { display: flex; gap: 8px; }
-.team-bar-btn { padding: 6px 20px; border-radius: 8px; border: 2px solid #664422; background: rgba(0,0,0,0.4); color: #ddc499; font-size: 0.88rem; cursor: pointer; font-family: inherit; transition: all 0.15s; }
-.team-bar-btn:hover { border-color: #aa8855; }
-.team-bar-btn.active-red  { border-color: #ff4444; background: rgba(255,68,68,0.22); color: #ff9988; }
-.team-bar-btn.active-blue { border-color: #4488ff; background: rgba(68,136,255,0.2); color: #88aaff; }
+.team-bar-btn { padding: 6px 20px; border-radius: 8px; border: 2px solid #332200; background: rgba(0,0,0,0.25); color: #554433; font-size: 0.88rem; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+.team-bar-btn:hover { border-color: #aa8855; color: #ddc499; }
+.team-bar-btn.active-red  { border-color: #ff4444; background: rgba(255,68,68,0.22); color: #ff9988; font-weight:700; }
+.team-bar-btn.active-blue { border-color: #4488ff; background: rgba(68,136,255,0.2); color: #88aaff; font-weight:700; }
 @media (max-width: 640px) { .wr-waiting-layout { grid-template-columns: 1fr; } .lobby-card-wide { padding: 16px !important; } }
   </style>
 </head>
@@ -254,8 +254,8 @@ const IMG = {
     <div class="wr-team-bar" id="wr-team-bar" style="display:none">
       <label class="lobby-label">我的隊伍：</label>
       <div class="wr-team-btns">
-        <button class="team-bar-btn" id="wr-team-top" onclick="Lobby.selectTeam('red')">🔴 上隊</button>
-        <button class="team-bar-btn" id="wr-team-bot" onclick="Lobby.selectTeam('blue')">🔵 下隊</button>
+        <button class="team-bar-btn" id="wr-team-top" onclick="Lobby.selectTeam('red')">上隊</button>
+        <button class="team-bar-btn" id="wr-team-bot" onclick="Lobby.selectTeam('blue')">下隊</button>
       </div>
     </div>
 
