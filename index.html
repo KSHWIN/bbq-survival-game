@@ -136,6 +136,55 @@ const IMG = {
 }
 .team-toggle.red { background: rgba(255,68,68,0.2); color: #ff8888; border-color: #ff4444; }
 .team-toggle.blue { background: rgba(68,136,255,0.2); color: #88aaff; border-color: #4488ff; }
+
+/* ── Waiting Room Wide Layout ── */
+.lobby-card-wide { max-width: 860px !important; width: 96% !important; padding: 22px 26px !important; }
+.wr-waiting-layout {
+  display: grid; grid-template-columns: 1fr 1.1fr;
+  gap: 18px; margin-bottom: 14px;
+}
+.wr-char-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  gap: 5px; margin-bottom: 8px;
+}
+.wr-char-cell {
+  border-radius: 8px; border: 2px solid transparent;
+  cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  font-size: 0.7rem; color: #ddc499;
+  background: rgba(0,0,0,0.4); transition: all 0.15s;
+  padding: 6px 2px; text-align: center; line-height: 1.2;
+}
+.wr-char-cell .char-dot { width: 26px; height: 26px; border-radius: 50%; margin-bottom: 4px; opacity: 0.9; }
+.wr-char-cell:hover { border-color: #aa6633; background: rgba(255,102,0,0.1); }
+.wr-char-cell.selected { border-color: #ff6600; background: rgba(255,102,0,0.2); color: #ffcc44; }
+.wr-char-detail {
+  background: rgba(0,0,0,0.3); border: 1px solid #3a1a00;
+  border-radius: 10px; padding: 12px; margin-bottom: 10px; min-height: 148px;
+}
+.wr-detail-name {
+  font-size: 1rem; font-weight: 700; color: #ffcc44;
+  margin-bottom: 8px; padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255,102,0,0.2);
+  display: flex; align-items: center; gap: 7px;
+}
+.wr-detail-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.wr-detail-section { margin-bottom: 7px; }
+.wr-detail-skill-name { font-size: 0.76rem; font-weight: 700; color: #ff9944; margin-bottom: 2px; }
+.wr-detail-ult-name   { font-size: 0.76rem; font-weight: 700; color: #ffaa33; margin-bottom: 2px; }
+.wr-detail-skill-desc { font-size: 0.74rem; color: #cc9966; line-height: 1.4; }
+.wr-detail-stats { display: flex; gap: 10px; margin-top: 7px; border-top: 1px solid rgba(255,102,0,0.15); padding-top: 7px; }
+.wr-stat { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.wr-stat .stat-label { font-size: 0.66rem; color: #886644; }
+.wr-stat .stat-stars { font-size: 0.7rem; color: #ffcc44; }
+.wr-team-bar { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid rgba(255,102,0,0.2); margin-bottom: 8px; }
+.wr-team-bar .lobby-label { margin-bottom: 0; white-space: nowrap; }
+.wr-team-btns { display: flex; gap: 8px; }
+.team-bar-btn { padding: 6px 20px; border-radius: 8px; border: 2px solid #664422; background: rgba(0,0,0,0.4); color: #ddc499; font-size: 0.88rem; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+.team-bar-btn:hover { border-color: #aa8855; }
+.team-bar-btn.active-red  { border-color: #ff4444; background: rgba(255,68,68,0.22); color: #ff9988; }
+.team-bar-btn.active-blue { border-color: #4488ff; background: rgba(68,136,255,0.2); color: #88aaff; }
+@media (max-width: 640px) { .wr-waiting-layout { grid-template-columns: 1fr; } .lobby-card-wide { padding: 16px !important; } }
   </style>
 </head>
 <body>
@@ -155,8 +204,6 @@ const IMG = {
     <div class="lobby-title">開房間</div>
     <label class="lobby-label">你的暱稱</label>
     <input class="lobby-input" id="create-nickname" placeholder="輸入暱稱" maxlength="12">
-    <label class="lobby-label">選擇角色</label>
-    <div class="wr-chars" id="create-char-list"></div>
     <div class="lobby-error" id="create-error"></div>
     <button class="lobby-btn" onclick="Lobby.createRoom()">建立房間</button>
     <button class="lobby-btn secondary" onclick="Lobby.showLanding()">← 返回</button>
@@ -170,38 +217,51 @@ const IMG = {
       style="text-transform:uppercase;letter-spacing:0.15em;font-size:1.3rem">
     <label class="lobby-label">你的暱稱</label>
     <input class="lobby-input" id="join-nickname" placeholder="輸入暱稱" maxlength="12">
-    <label class="lobby-label">選擇角色</label>
-    <div class="wr-chars" id="join-char-list"></div>
     <div class="lobby-error" id="join-error"></div>
     <button class="lobby-btn" onclick="Lobby.joinRoom()">加入房間</button>
     <button class="lobby-btn secondary" onclick="Lobby.showLanding()">← 返回</button>
   </div>
 
   <!-- Screen: Waiting Room -->
-  <div id="screen-waiting" class="lobby-card" style="display:none;max-width:600px">
-    <div class="lobby-title">等待室</div>
-    <div class="wr-code" id="wr-room-code" title="點擊複製" onclick="Lobby.copyCode()">------</div>
-    <div class="wr-code-hint">點擊房間代碼可複製，分享給朋友</div>
+  <div id="screen-waiting" class="lobby-card lobby-card-wide" style="display:none">
+    <!-- Header -->
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:4px">
+      <div class="lobby-title" style="margin-bottom:0;font-size:1.4rem">等待室</div>
+      <div class="wr-code" id="wr-room-code" title="點擊複製" onclick="Lobby.copyCode()"
+        style="font-size:1.4rem;padding:5px 14px;margin-bottom:0">------</div>
+      <span style="font-size:0.76rem;color:#664422">點擊複製</span>
+    </div>
+    <div style="margin-bottom:14px"></div>
 
-    <label class="lobby-label">玩家列表</label>
-    <div class="wr-players" id="wr-player-list"></div>
-
-    <label class="lobby-label">選擇角色</label>
-    <div class="wr-chars" id="wr-char-list"></div>
-
-    <div id="wr-team-row" style="display:none;margin-bottom:14px">
-      <label class="lobby-label">我的隊伍</label>
-      <button class="team-toggle red" id="wr-team-btn" onclick="Lobby.toggleTeam()">紅隊</button>
+    <!-- Two-column layout: char grid | detail + players -->
+    <div class="wr-waiting-layout">
+      <!-- Left: character selection -->
+      <div>
+        <label class="lobby-label">選擇角色</label>
+        <div class="wr-char-grid" id="wr-char-grid"></div>
+      </div>
+      <!-- Right: char detail + player list -->
+      <div>
+        <div class="wr-char-detail" id="wr-char-detail">
+          <div style="color:#664422;font-size:0.85rem;line-height:1.6">點選左側角色<br>查看技能與大絕</div>
+        </div>
+        <label class="lobby-label">玩家列表</label>
+        <div class="wr-players" id="wr-player-list"></div>
+      </div>
     </div>
 
-    <div class="wr-settings" id="wr-settings">
-      <label class="lobby-label">🔧 房間設定</label>
-      <div class="wr-setting-row">
-        <span class="wr-setting-label">人數上限（AI 補足空位）</span>
-        <button class="wr-toggle" onclick="Lobby.adjMax(-1)">−</button>
-        <span class="wr-setting-val" id="wr-max-val">4</span>
-        <button class="wr-toggle" onclick="Lobby.adjMax(+1)">+</button>
+    <!-- Team toggle (shown only in team mode) -->
+    <div class="wr-team-bar" id="wr-team-bar" style="display:none">
+      <label class="lobby-label">我的隊伍：</label>
+      <div class="wr-team-btns">
+        <button class="team-bar-btn" id="wr-team-top" onclick="Lobby.selectTeam('red')">🔴 上隊</button>
+        <button class="team-bar-btn" id="wr-team-bot" onclick="Lobby.selectTeam('blue')">🔵 下隊</button>
       </div>
+    </div>
+
+    <!-- Settings (host only, dims for non-host) -->
+    <div class="wr-settings" id="wr-settings">
+      <label class="lobby-label">🔧 遊戲設定</label>
       <div class="wr-setting-row">
         <span class="wr-setting-label">遊戲模式</span>
         <button class="wr-toggle" id="wr-mode-btn" onclick="Lobby.toggleMode()">個人制</button>
@@ -209,6 +269,12 @@ const IMG = {
       <div class="wr-setting-row">
         <span class="wr-setting-label">大絕招（一開始就可用）</span>
         <button class="wr-toggle" id="wr-ult-btn" onclick="Lobby.toggleUlt()">關</button>
+      </div>
+      <div class="wr-setting-row">
+        <span class="wr-setting-label">人數上限（AI 補足空位）</span>
+        <button class="wr-toggle" onclick="Lobby.adjMax(-1)">−</button>
+        <span class="wr-setting-val" id="wr-max-val">4</span>
+        <button class="wr-toggle" onclick="Lobby.adjMax(+1)">+</button>
       </div>
     </div>
 
@@ -3995,10 +4061,27 @@ window.MP = {
 const Lobby = {
   _socket: null,
   _myTeam: 'red',
-  _myChar: 'bacon',
+  _myChar: 'pork',
   _settings: { maxPlayers: 4, gameMode: 'individual', ultFromStart: false },
   _isHost: false,
   _roomCode: '',
+
+  // Ult names & descriptions (mirrors SelectScene._updateDetail)
+  _UN: {pork:'油爆四濺',beef:'鐵板衝鋒',mushroom:'孢子迷霧',corn:'爆米花連炸',
+    wing:'旋風疾飛',shrimp:'衝擊浪潮',tofu:'冷卻護盾',bacon:'煙燻覆蓋',
+    pepper:'辣椒震波',saury:'魚骨連射'},
+  _UD: {
+    pork:'持續5秒向四方亂噴豬油，落地形成油漬，敵人踩到即失控滑行',
+    beef:'蓄力3秒後沿方向高速衝鋒，撞到敵人大幅往旁邊彈出',
+    mushroom:'孢子向外噴散，霧氣逐層擴張，1.1秒後暈眩全場敵人',
+    corn:'亂射22顆爆米花顆粒，射中敵人即動彈不得',
+    wing:'速度爆升1.8倍、衝撞推力大增，持續5秒',
+    shrimp:'蓄力3秒後釋放寬幅海浪，可邊倒數邊調整方向，沿路敵人強力推出',
+    tofu:'瞬間降低熱度70%，展開護盾抵擋後續傷害',
+    bacon:'全場煙霧瀰漫，所有敵人速度減半，持續5秒',
+    pepper:'強力衝擊圓環向外爆發，暈眩全場敵人2.5秒',
+    saury:'高速彈珠模式！在場內瘋狂亂彈，碰到即飛出！'
+  },
 
   _show(id) {
     ['screen-landing','screen-create','screen-join','screen-waiting'].forEach(s => {
@@ -4007,59 +4090,85 @@ const Lobby = {
   },
 
   showLanding() { this._show('screen-landing'); },
-  showCreate() {
-    this._buildCharList('create-char-list', this._myChar, (k) => {
-      this._myChar = k;
-      if (this._socket) this._socket.emit('update_char', { charKey: k });
-    });
-    this._show('screen-create');
-  },
-  showJoin() {
-    this._buildCharList('join-char-list', this._myChar, (k) => {
-      this._myChar = k;
-      if (this._socket) this._socket.emit('update_char', { charKey: k });
-    });
-    this._show('screen-join');
+  showCreate()  { this._show('screen-create'); },
+  showJoin()    { this._show('screen-join'); },
+  showSingle()  { document.getElementById('lobby-overlay').classList.add('hidden'); },
+
+  _getChars() {
+    if (typeof CHARS !== 'undefined') return CHARS;
+    return [
+      {key:'pork',   name:'五花肉',color:0xffbbaa,ability:'滑油衝刺',  abilityDesc:'衝刺留下3秒油漬，踩到者失控滑行',stats:{'血量':'★★★','速度':'★☆☆','耐熱':'★★☆'}},
+      {key:'beef',   name:'牛小排',color:0xcc6633,ability:'厚實裝甲',  abilityDesc:'短暫減少熟度累積50%',            stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★☆☆'}},
+      {key:'mushroom',name:'香菇', color:0xaa7744,ability:'縮水跳躍',  abilityDesc:'按技能鍵縮小後瞬移至安全位置',    stats:{'血量':'★☆☆','速度':'★★★','耐熱':'★★★'}},
+      {key:'corn',   name:'玉米',  color:0xffee44,ability:'爆米花',    abilityDesc:'熟度≥70%按S引爆，炸飛周圍',      stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★★☆'}},
+      {key:'wing',   name:'雞翅',  color:0xddaa44,ability:'短距滑翔',  abilityDesc:'可飛越火焰落到另一側',            stats:{'血量':'★☆☆','速度':'★★★','耐熱':'★★☆'}},
+      {key:'shrimp', name:'蝦子',  color:0xff8866,ability:'彎身彈射',  abilityDesc:'蓄力後弧線彈射到指定位置',        stats:{'血量':'★☆☆','速度':'★★★','耐熱':'★★☆'}},
+      {key:'tofu',   name:'豆腐',  color:0xeeeedd,ability:'吸熱護盾',  abilityDesc:'吸收周圍食材熟度，自身上限+30%',  stats:{'血量':'★★☆','速度':'★☆☆','耐熱':'★☆☆'}},
+      {key:'bacon',  name:'培根',  color:0xdd4422,ability:'捲縮甩打',  abilityDesc:'旋轉陀螺，甩飛周圍所有食材',      stats:{'血量':'★☆☆','速度':'★★☆','耐熱':'★★★'}},
+      {key:'pepper', name:'青椒',  color:0x44cc44,ability:'噴辣氣',    abilityDesc:'使接觸食材減速並附加熟度+10%',    stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★★☆'}},
+      {key:'saury',  name:'秋刀魚',color:0x8899cc,ability:'刀型衝刺',  abilityDesc:'沿長軸高速衝刺，撞飛沿路食材',    stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★★☆'}},
+    ];
   },
 
-  showSingle() {
-    document.getElementById('lobby-overlay').classList.add('hidden');
-  },
+  _hexCSS(hex) { return '#' + ('000000' + (hex||0xffcc44).toString(16)).slice(-6); },
 
-  _buildCharList(containerId, selected, onSelect) {
-    const container = document.getElementById(containerId);
-    container.innerHTML = '';
-    const charKeys = typeof CHARS !== 'undefined'
-      ? CHARS.map(c => ({ key: c.key, name: c.name }))
-      : [{key:'bacon',name:'培根'},{key:'beef',name:'牛小排'},{key:'pork',name:'五花肉'},
-         {key:'wing',name:'雞翅'},{key:'shrimp',name:'蝦子'},{key:'pepper',name:'青椒'},
-         {key:'mushroom',name:'香菇'},{key:'corn',name:'玉米'},{key:'saury',name:'秋刀魚'},{key:'tofu',name:'豆腐'}];
-    charKeys.forEach(({ key, name }) => {
-      const btn = document.createElement('button');
-      btn.className = 'wr-char-btn' + (key === selected ? ' selected' : '');
-      btn.textContent = name;
-      btn.onclick = () => {
-        container.querySelectorAll('.wr-char-btn').forEach(b => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        onSelect(key);
+  _buildCharGrid() {
+    const grid = document.getElementById('wr-char-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    this._getChars().forEach(c => {
+      const cell = document.createElement('div');
+      cell.className = 'wr-char-cell' + (c.key === this._myChar ? ' selected' : '');
+      cell.dataset.key = c.key;
+      const col = this._hexCSS(c.color);
+      cell.innerHTML = `<div class="char-dot" style="background:${col}"></div><span>${c.name}</span>`;
+      cell.onclick = () => {
+        grid.querySelectorAll('.wr-char-cell').forEach(b => b.classList.remove('selected'));
+        cell.classList.add('selected');
+        this._myChar = c.key;
+        window.MP.myCharKey = c.key;
+        if (this._socket) this._socket.emit('update_char', { charKey: c.key });
+        this._showCharDetail(c.key);
       };
-      container.appendChild(btn);
+      grid.appendChild(cell);
     });
+    this._showCharDetail(this._myChar);
   },
 
-  _buildWrCharList() {
-    this._buildCharList('wr-char-list', this._myChar, (k) => {
-      this._myChar = k;
-      window.MP.myCharKey = k;
-      if (this._socket) this._socket.emit('update_char', { charKey: k });
-    });
+  _showCharDetail(charKey) {
+    const panel = document.getElementById('wr-char-detail');
+    if (!panel) return;
+    const c = this._getChars().find(ch => ch.key === charKey);
+    if (!c) return;
+    const col = this._hexCSS(c.color);
+    const statsHTML = Object.entries(c.stats || {}).map(([k,v]) =>
+      `<div class="wr-stat"><span class="stat-label">${k}</span><span class="stat-stars">${v}</span></div>`
+    ).join('');
+    panel.innerHTML = `
+      <div class="wr-detail-name">
+        <div class="wr-detail-dot" style="background:${col}"></div>${c.name}
+      </div>
+      <div class="wr-detail-section">
+        <div class="wr-detail-skill-name">❆ S 技能：${c.ability}</div>
+        <div class="wr-detail-skill-desc">${c.abilityDesc}</div>
+      </div>
+      <div class="wr-detail-section">
+        <div class="wr-detail-ult-name">✦ D 大絕：${this._UN[charKey] || '—'}</div>
+        <div class="wr-detail-skill-desc">${this._UD[charKey] || '—'}</div>
+      </div>
+      <div class="wr-detail-stats">${statsHTML}</div>`;
   },
 
   _connectSocket(cb) {
     if (this._socket && this._socket.connected) return cb(this._socket);
     const s = io(SERVER_URL);
     s.on('connect', () => { this._socket = s; window.MP.socket = s; window.MP.myId = s.id; cb(s); });
-    s.on('connect_error', () => { document.getElementById('create-error').textContent = '無法連線到伺服器'; });
+    s.on('connect_error', () => {
+      const ce = document.getElementById('create-error');
+      const je = document.getElementById('join-error');
+      if (ce) ce.textContent = '無法連線到伺服器';
+      if (je) je.textContent = '無法連線到伺服器';
+    });
   },
 
   createRoom() {
@@ -4068,14 +4177,9 @@ const Lobby = {
     this._connectSocket(s => {
       s.emit('create_room', { nickname, charKey: this._myChar }, (res) => {
         if (!res.ok) { document.getElementById('create-error').textContent = res.err; return; }
-        this._roomCode = res.code;
-        this._isHost = true;
-        this._settings = { ...res.settings };
-        window.MP.roomCode = res.code;
-        window.MP.isHost = true;
-        window.MP.myNickname = nickname;
-        window.MP.myCharKey = this._myChar;
-        window.MP.myTeam = 'red';
+        this._roomCode = res.code; this._isHost = true; this._settings = { ...res.settings };
+        window.MP.roomCode = res.code; window.MP.isHost = true;
+        window.MP.myNickname = nickname; window.MP.myCharKey = this._myChar; window.MP.myTeam = this._myTeam;
         this._setupSocketListeners(s);
         this._showWaitingRoom();
       });
@@ -4090,14 +4194,9 @@ const Lobby = {
     this._connectSocket(s => {
       s.emit('join_room', { code, nickname, charKey: this._myChar }, (res) => {
         if (!res.ok) { document.getElementById('join-error').textContent = res.err; return; }
-        this._roomCode = res.code;
-        this._isHost = false;
-        this._settings = { ...res.settings };
-        window.MP.roomCode = res.code;
-        window.MP.isHost = false;
-        window.MP.myNickname = nickname;
-        window.MP.myCharKey = this._myChar;
-        window.MP.myTeam = 'blue';
+        this._roomCode = res.code; this._isHost = false; this._settings = { ...res.settings };
+        window.MP.roomCode = res.code; window.MP.isHost = false;
+        window.MP.myNickname = nickname; window.MP.myCharKey = this._myChar; window.MP.myTeam = this._myTeam;
         this._setupSocketListeners(s);
         this._updatePlayerList(res.players);
         this._showWaitingRoom();
@@ -4110,9 +4209,7 @@ const Lobby = {
     s.on('player_list', (players) => { window.MP.players = players; this._updatePlayerList(players); });
     s.on('settings_update', (settings) => { this._settings = { ...settings }; window.MP.settings = settings; this._renderSettings(); });
     s.on('game_start', ({ settings, players }) => {
-      window.MP.enabled = true;
-      window.MP.settings = settings;
-      window.MP.players = players;
+      window.MP.enabled = true; window.MP.settings = settings; window.MP.players = players;
       this._launchGame();
     });
     s.on('host_changed', ({ newHost }) => {
@@ -4122,7 +4219,7 @@ const Lobby = {
 
   _showWaitingRoom() {
     document.getElementById('wr-room-code').textContent = this._roomCode;
-    this._buildWrCharList();
+    this._buildCharGrid();
     this._renderSettings();
     this._renderHostControls();
     this._show('screen-waiting');
@@ -4130,25 +4227,36 @@ const Lobby = {
 
   _updatePlayerList(players) {
     const el = document.getElementById('wr-player-list');
-    el.innerHTML = players.map(p =>
-      `<div class="wr-player">
-        <span class="team-dot ${p.team || 'red'}"></span>
-        <span>${p.nickname}${p.isHost ? ' 👑' : ''}</span>
-        <span style="font-size:0.75rem;color:#886644">${p.charKey || ''}</span>
-      </div>`
-    ).join('');
+    if (!el) return;
+    const isTeam = this._settings.gameMode === 'team';
+    el.innerHTML = players.map(p => {
+      const dot = isTeam ? `<span class="team-dot ${p.team||'red'}"></span>` : '';
+      const name = this._getChars().find(c => c.key === p.charKey)?.name || p.charKey || '';
+      return `<div class="wr-player">${dot}<span>${p.isHost?'👑':''}${p.nickname}</span><span style="font-size:0.75rem;color:#886644">${name}</span></div>`;
+    }).join('');
   },
 
   _renderSettings() {
     document.getElementById('wr-max-val').textContent = this._settings.maxPlayers;
+    const isTeam = this._settings.gameMode === 'team';
     const modeBtn = document.getElementById('wr-mode-btn');
-    modeBtn.textContent = this._settings.gameMode === 'team' ? '隊伍制' : '個人制';
-    modeBtn.classList.toggle('on', this._settings.gameMode === 'team');
+    modeBtn.textContent = isTeam ? '隊伍制' : '個人制';
+    modeBtn.classList.toggle('on', isTeam);
     const ultBtn = document.getElementById('wr-ult-btn');
     ultBtn.textContent = this._settings.ultFromStart ? '開' : '關';
     ultBtn.classList.toggle('on', this._settings.ultFromStart);
-    document.getElementById('wr-team-row').style.display =
-      this._settings.gameMode === 'team' ? '' : 'none';
+    const teamBar = document.getElementById('wr-team-bar');
+    if (teamBar) teamBar.style.display = isTeam ? '' : 'none';
+    this._renderTeamBtns();
+    this._updatePlayerList(window.MP.players || []);
+  },
+
+  _renderTeamBtns() {
+    const top = document.getElementById('wr-team-top');
+    const bot = document.getElementById('wr-team-bot');
+    if (!top || !bot) return;
+    top.className = 'team-bar-btn' + (this._myTeam === 'red'  ? ' active-red'  : '');
+    bot.className = 'team-bar-btn' + (this._myTeam === 'blue' ? ' active-blue' : '');
   },
 
   _renderHostControls() {
@@ -4167,8 +4275,7 @@ const Lobby = {
   adjMax(delta) {
     if (!this._isHost) return;
     const val = Math.max(1, Math.min(8, this._settings.maxPlayers + delta));
-    this._settings.maxPlayers = val;
-    window.MP.settings.maxPlayers = val;
+    this._settings.maxPlayers = val; window.MP.settings.maxPlayers = val;
     document.getElementById('wr-max-val').textContent = val;
     this._socket.emit('room_settings', this._settings);
   },
@@ -4189,20 +4296,19 @@ const Lobby = {
     this._socket.emit('room_settings', this._settings);
   },
 
-  toggleTeam() {
-    this._myTeam = this._myTeam === 'red' ? 'blue' : 'red';
-    window.MP.myTeam = this._myTeam;
-    const btn = document.getElementById('wr-team-btn');
-    btn.textContent = this._myTeam === 'red' ? '紅隊' : '藍隊';
-    btn.className = 'team-toggle ' + this._myTeam;
-    if (this._socket) this._socket.emit('update_team', { team: this._myTeam });
+  selectTeam(team) {
+    this._myTeam = team;
+    window.MP.myTeam = team;
+    this._renderTeamBtns();
+    if (this._socket) this._socket.emit('update_team', { team });
   },
 
   copyCode() {
     navigator.clipboard.writeText(this._roomCode).then(() => {
       const el = document.getElementById('wr-room-code');
-      const orig = el.title; el.title = '已複製！';
-      setTimeout(() => { el.title = orig; }, 1500);
+      const orig = el.textContent;
+      el.textContent = '已複製！';
+      setTimeout(() => { el.textContent = orig; }, 1200);
     });
   },
 
@@ -4217,7 +4323,7 @@ const Lobby = {
     if (!game) return;
     const myPlayer = window.MP.players.find(p => p.id === window.MP.myId);
     const charKey = myPlayer ? myPlayer.charKey : window.MP.myCharKey;
-    const charData = (typeof CHARS !== 'undefined' ? CHARS : []).find(c => c.key === charKey) || (typeof CHARS !== 'undefined' ? CHARS[0] : null);
+    const charData = this._getChars().find(c => c.key === charKey) || this._getChars()[0];
     game.scene.start('Game', {
       char: charData,
       level: (typeof LEVELS !== 'undefined' ? LEVELS[0] : null),
