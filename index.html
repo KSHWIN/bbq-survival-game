@@ -3911,5 +3911,258 @@ new Phaser.Game({
 });
 
 </script>
+<script>
+// ── Lobby ──────────────────────────────────────────
+const SERVER_URL = 'https://bbq-survival-game.onrender.com'; // Render.com URL (update after deploy)
+
+window.MP = {
+  enabled: false,
+  socket: null,
+  roomCode: null,
+  isHost: false,
+  myId: null,
+  settings: { maxPlayers: 4, gameMode: 'individual', ultFromStart: false },
+  players: [],
+  myCharKey: 'bacon',
+  myTeam: 'red',
+  myNickname: '',
+};
+
+const Lobby = {
+  _socket: null,
+  _myTeam: 'red',
+  _myChar: 'bacon',
+  _settings: { maxPlayers: 4, gameMode: 'individual', ultFromStart: false },
+  _isHost: false,
+  _roomCode: '',
+
+  _show(id) {
+    ['screen-landing','screen-create','screen-join','screen-waiting'].forEach(s => {
+      document.getElementById(s).style.display = s === id ? '' : 'none';
+    });
+  },
+
+  showLanding() { this._show('screen-landing'); },
+  showCreate() {
+    this._buildCharList('create-char-list', this._myChar, (k) => {
+      this._myChar = k;
+      if (this._socket) this._socket.emit('update_char', { charKey: k });
+    });
+    this._show('screen-create');
+  },
+  showJoin() {
+    this._buildCharList('join-char-list', this._myChar, (k) => {
+      this._myChar = k;
+      if (this._socket) this._socket.emit('update_char', { charKey: k });
+    });
+    this._show('screen-join');
+  },
+
+  showSingle() {
+    document.getElementById('lobby-overlay').classList.add('hidden');
+  },
+
+  _buildCharList(containerId, selected, onSelect) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = '';
+    const charKeys = typeof CHARS !== 'undefined'
+      ? CHARS.map(c => ({ key: c.key, name: c.name }))
+      : [{key:'bacon',name:'培根'},{key:'beef',name:'牛小排'},{key:'pork',name:'五花肉'},
+         {key:'wing',name:'雞翅'},{key:'shrimp',name:'蝦子'},{key:'pepper',name:'青椒'},
+         {key:'mushroom',name:'香菇'},{key:'corn',name:'玉米'},{key:'saury',name:'秋刀魚'},{key:'tofu',name:'豆腐'}];
+    charKeys.forEach(({ key, name }) => {
+      const btn = document.createElement('button');
+      btn.className = 'wr-char-btn' + (key === selected ? ' selected' : '');
+      btn.textContent = name;
+      btn.onclick = () => {
+        container.querySelectorAll('.wr-char-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        onSelect(key);
+      };
+      container.appendChild(btn);
+    });
+  },
+
+  _buildWrCharList() {
+    this._buildCharList('wr-char-list', this._myChar, (k) => {
+      this._myChar = k;
+      window.MP.myCharKey = k;
+      if (this._socket) this._socket.emit('update_char', { charKey: k });
+    });
+  },
+
+  _connectSocket(cb) {
+    if (this._socket && this._socket.connected) return cb(this._socket);
+    const s = io(SERVER_URL);
+    s.on('connect', () => { this._socket = s; window.MP.socket = s; window.MP.myId = s.id; cb(s); });
+    s.on('connect_error', () => { document.getElementById('create-error').textContent = '無法連線到伺服器'; });
+  },
+
+  createRoom() {
+    const nickname = document.getElementById('create-nickname').value.trim();
+    if (!nickname) { document.getElementById('create-error').textContent = '請輸入暱稱'; return; }
+    this._connectSocket(s => {
+      s.emit('create_room', { nickname, charKey: this._myChar }, (res) => {
+        if (!res.ok) { document.getElementById('create-error').textContent = res.err; return; }
+        this._roomCode = res.code;
+        this._isHost = true;
+        this._settings = { ...res.settings };
+        window.MP.roomCode = res.code;
+        window.MP.isHost = true;
+        window.MP.myNickname = nickname;
+        window.MP.myCharKey = this._myChar;
+        window.MP.myTeam = 'red';
+        this._setupSocketListeners(s);
+        this._showWaitingRoom();
+      });
+    });
+  },
+
+  joinRoom() {
+    const code = document.getElementById('join-code').value.trim().toUpperCase();
+    const nickname = document.getElementById('join-nickname').value.trim();
+    if (code.length !== 6) { document.getElementById('join-error').textContent = '請輸入 6 碼房間代碼'; return; }
+    if (!nickname) { document.getElementById('join-error').textContent = '請輸入暱稱'; return; }
+    this._connectSocket(s => {
+      s.emit('join_room', { code, nickname, charKey: this._myChar }, (res) => {
+        if (!res.ok) { document.getElementById('join-error').textContent = res.err; return; }
+        this._roomCode = res.code;
+        this._isHost = false;
+        this._settings = { ...res.settings };
+        window.MP.roomCode = res.code;
+        window.MP.isHost = false;
+        window.MP.myNickname = nickname;
+        window.MP.myCharKey = this._myChar;
+        window.MP.myTeam = 'blue';
+        this._setupSocketListeners(s);
+        this._updatePlayerList(res.players);
+        this._showWaitingRoom();
+      });
+    });
+  },
+
+  _setupSocketListeners(s) {
+    s.off('player_list'); s.off('settings_update'); s.off('game_start'); s.off('host_changed');
+    s.on('player_list', (players) => { window.MP.players = players; this._updatePlayerList(players); });
+    s.on('settings_update', (settings) => { this._settings = { ...settings }; window.MP.settings = settings; this._renderSettings(); });
+    s.on('game_start', ({ settings, players }) => {
+      window.MP.enabled = true;
+      window.MP.settings = settings;
+      window.MP.players = players;
+      this._launchGame();
+    });
+    s.on('host_changed', ({ newHost }) => {
+      if (newHost === s.id) { this._isHost = true; window.MP.isHost = true; this._renderHostControls(); }
+    });
+  },
+
+  _showWaitingRoom() {
+    document.getElementById('wr-room-code').textContent = this._roomCode;
+    this._buildWrCharList();
+    this._renderSettings();
+    this._renderHostControls();
+    this._show('screen-waiting');
+  },
+
+  _updatePlayerList(players) {
+    const el = document.getElementById('wr-player-list');
+    el.innerHTML = players.map(p =>
+      `<div class="wr-player">
+        <span class="team-dot ${p.team || 'red'}"></span>
+        <span>${p.nickname}${p.isHost ? ' 👑' : ''}</span>
+        <span style="font-size:0.75rem;color:#886644">${p.charKey || ''}</span>
+      </div>`
+    ).join('');
+  },
+
+  _renderSettings() {
+    document.getElementById('wr-max-val').textContent = this._settings.maxPlayers;
+    const modeBtn = document.getElementById('wr-mode-btn');
+    modeBtn.textContent = this._settings.gameMode === 'team' ? '隊伍制' : '個人制';
+    modeBtn.classList.toggle('on', this._settings.gameMode === 'team');
+    const ultBtn = document.getElementById('wr-ult-btn');
+    ultBtn.textContent = this._settings.ultFromStart ? '開' : '關';
+    ultBtn.classList.toggle('on', this._settings.ultFromStart);
+    document.getElementById('wr-team-row').style.display =
+      this._settings.gameMode === 'team' ? '' : 'none';
+  },
+
+  _renderHostControls() {
+    const settingsEl = document.getElementById('wr-settings');
+    const startBtn = document.getElementById('wr-start-btn');
+    const waitMsg = document.getElementById('wr-waiting-msg');
+    if (this._isHost) {
+      settingsEl.style.opacity = '1'; settingsEl.style.pointerEvents = 'auto';
+      startBtn.style.display = ''; waitMsg.style.display = 'none';
+    } else {
+      settingsEl.style.opacity = '0.5'; settingsEl.style.pointerEvents = 'none';
+      startBtn.style.display = 'none'; waitMsg.style.display = '';
+    }
+  },
+
+  adjMax(delta) {
+    if (!this._isHost) return;
+    const val = Math.max(1, Math.min(8, this._settings.maxPlayers + delta));
+    this._settings.maxPlayers = val;
+    window.MP.settings.maxPlayers = val;
+    document.getElementById('wr-max-val').textContent = val;
+    this._socket.emit('room_settings', this._settings);
+  },
+
+  toggleMode() {
+    if (!this._isHost) return;
+    this._settings.gameMode = this._settings.gameMode === 'team' ? 'individual' : 'team';
+    window.MP.settings.gameMode = this._settings.gameMode;
+    this._renderSettings();
+    this._socket.emit('room_settings', this._settings);
+  },
+
+  toggleUlt() {
+    if (!this._isHost) return;
+    this._settings.ultFromStart = !this._settings.ultFromStart;
+    window.MP.settings.ultFromStart = this._settings.ultFromStart;
+    this._renderSettings();
+    this._socket.emit('room_settings', this._settings);
+  },
+
+  toggleTeam() {
+    this._myTeam = this._myTeam === 'red' ? 'blue' : 'red';
+    window.MP.myTeam = this._myTeam;
+    const btn = document.getElementById('wr-team-btn');
+    btn.textContent = this._myTeam === 'red' ? '紅隊' : '藍隊';
+    btn.className = 'team-toggle ' + this._myTeam;
+    if (this._socket) this._socket.emit('update_team', { team: this._myTeam });
+  },
+
+  copyCode() {
+    navigator.clipboard.writeText(this._roomCode).then(() => {
+      const el = document.getElementById('wr-room-code');
+      const orig = el.title; el.title = '已複製！';
+      setTimeout(() => { el.title = orig; }, 1500);
+    });
+  },
+
+  startGame() {
+    if (!this._isHost || !this._socket) return;
+    this._socket.emit('start_game');
+  },
+
+  _launchGame() {
+    document.getElementById('lobby-overlay').classList.add('hidden');
+    const game = window._phaserGame;
+    if (!game) return;
+    const myPlayer = window.MP.players.find(p => p.id === window.MP.myId);
+    const charKey = myPlayer ? myPlayer.charKey : window.MP.myCharKey;
+    const charData = (typeof CHARS !== 'undefined' ? CHARS : []).find(c => c.key === charKey) || (typeof CHARS !== 'undefined' ? CHARS[0] : null);
+    game.scene.start('Game', {
+      char: charData,
+      level: (typeof LEVELS !== 'undefined' ? LEVELS[0] : null),
+      enemyCnt: Math.max(0, window.MP.settings.maxPlayers - window.MP.players.length),
+      aiDiff: 1,
+      multiplay: true,
+    });
+  },
+};
+</script>
 </body>
 </html>
