@@ -2214,6 +2214,7 @@ class GameScene extends Phaser.Scene {
     this.randOilTimer-=dt;
     if(this.randOilTimer<=0){this.spawnRandOilSlick();this.randOilTimer=12+Math.random()*6;}
     this.updateOilSlicks(dt);
+    this.updateHeatZones(dt);
     this.flareTimer-=dt;
     if(this.flareTimer<=0){this.spawnFlareZone();this.flareTimer=15+Math.random()*6;}
     this.updateFlares(dt);
@@ -3575,6 +3576,61 @@ class GameScene extends Phaser.Scene {
       // 玩家踩到 → 設定效果（五花肉免疫自身油漬）
       if(this.charData.key!=='pork'&&Math.hypot(this.p.x-os.x,this.p.y-os.y)<os.r)
         this.activeEffects.oilSlick=0.35;
+      return true;
+    });
+  }
+
+  updateHeatZones(dt){
+    const smallSlicks=this.oilSlicks.filter(os=>os.small);
+    const clusters=[];
+    const visited=new Set();
+    smallSlicks.forEach((os,idx)=>{
+      if(visited.has(idx)) return;
+      const nearby=smallSlicks.filter((o2,i2)=>{
+        if(i2===idx||visited.has(i2)) return false;
+        return Math.hypot(o2.x-os.x,o2.y-os.y)<80;
+      });
+      if(nearby.length>=4){
+        const cx=(os.x+nearby.reduce((a,o)=>a+o.x,0))/(nearby.length+1);
+        const cy=(os.y+nearby.reduce((a,o)=>a+o.y,0))/(nearby.length+1);
+        clusters.push({cx,cy,count:nearby.length+1,members:[os,...nearby]});
+        visited.add(idx); nearby.forEach((_,i2)=>visited.add(smallSlicks.indexOf(nearby[i2])));
+      }
+    });
+    clusters.forEach(cl=>{
+      let hz=this.heatZones.find(h=>Math.hypot(h.x-cl.cx,h.y-cl.cy)<60);
+      if(!hz){
+        hz={x:cl.cx,y:cl.cy,ph:Math.random()*Math.PI*2,life:1.0};
+        this.heatZones.push(hz);
+      } else {
+        hz.x+=(cl.cx-hz.x)*0.15; hz.y+=(cl.cy-hz.y)*0.15;
+      }
+      hz.count=cl.count;
+      hz.life=Math.min(hz.life+dt*2,1.0);
+      cl.members.forEach(os=>{ os.life-=dt*1.5; });
+    });
+    const g=this.heatLayer; g.clear();
+    this.heatZones=this.heatZones.filter(hz=>{
+      if(!clusters.find(cl=>Math.hypot(cl.cx-hz.x,cl.cy-hz.y)<80)){
+        hz.life-=dt*1.5;
+      }
+      if(hz.life<=0) return false;
+      hz.ph+=dt*4;
+      const intensity=Math.min(3,Math.floor((hz.count-4)/3)+1);
+      const r=40+intensity*15;
+      const a=hz.life*0.85;
+      g.fillStyle(0xff3300,a*0.18); g.fillCircle(hz.x,hz.y,r*1.3);
+      for(let fi=0;fi<intensity*3;fi++){
+        const fang=hz.ph+fi*(Math.PI*2/(intensity*3));
+        const fr=r*(0.3+0.4*Math.random());
+        const fy=hz.y-Math.abs(Math.sin(hz.ph*2+fi))*r*0.6;
+        const fc=fi%3===0?0xffffff:fi%3===1?0xffaa00:0xff4400;
+        g.fillStyle(fc,a*(0.5+0.3*Math.sin(hz.ph*3+fi)));
+        g.fillCircle(hz.x+Math.cos(fang)*fr*0.5,fy,3+intensity*2);
+      }
+      if(Math.hypot(this.p.x-hz.x,this.p.y-hz.y)<r&&this.alive){
+        this.heat=Math.min(100,this.heat+dt*8);
+      }
       return true;
     });
   }
