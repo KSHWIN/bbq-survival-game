@@ -360,6 +360,10 @@ class SelectScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-ENTER',()=>this.startGame());
     this.input.keyboard.on('keydown-SPACE',()=>this.startGame());
     this.setSel(0); this.setLvSel(0);
+    const clBtn=this.add.text(W-16,16,'📋 更新日誌',{fontSize:'14px',color:'#ffcc44',backgroundColor:'#3d1a00',padding:{x:10,y:6},fontFamily:'Microsoft JhengHei, sans-serif'}).setOrigin(1,0).setDepth(30).setInteractive({useHandCursor:true});
+    clBtn.on('pointerover',()=>clBtn.setColor('#ffffff'));
+    clBtn.on('pointerout', ()=>clBtn.setColor('#ffcc44'));
+    clBtn.on('pointerdown',()=>window.open('changelog.html','_blank'));
   }
 
   // Draw a tiny ability-type icon inside a card container
