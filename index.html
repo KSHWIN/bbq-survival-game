@@ -1166,6 +1166,7 @@ class GameScene extends Phaser.Scene {
     this.time.delayedCall(200,()=>this.startBGM());
     this.otherPlayers={};
     this.otherLayer=this.add.graphics().setDepth(18);
+    this.teamRingLayer=this.add.graphics().setDepth(9);
     if(this.multiplay) this._initMultiplayer();
     this.forkInterval=()=>(5+Math.random()*4)/this.levelData.forkMod;
 
@@ -1976,17 +1977,32 @@ class GameScene extends Phaser.Scene {
         });
       }
       if(this.otherLayer) this.otherLayer.clear();
+      if(this.teamRingLayer) this.teamRingLayer.clear();
+      // 本地玩家隊伍光圈
+      if(this.teamRingLayer&&window.MP?.settings?.gameMode==='team'&&this.alive){
+        const myCol=window.MP.myTeam==='blue'?0x4488ff:0xff4444;
+        this.teamRingLayer.lineStyle(4,myCol,0.7); this.teamRingLayer.strokeCircle(this.p.x,this.p.y,22);
+        this.teamRingLayer.lineStyle(2,myCol,0.35); this.teamRingLayer.strokeCircle(this.p.x,this.p.y,26);
+      }
+      const isTeamMode=window.MP?.settings?.gameMode==='team';
+      const myTeam=window.MP?.myTeam||'red';
       Object.values(this.otherPlayers||{}).forEach(op=>{
         const d=op.data; if(!d||!d.alive) return;
-        const col=d.team==='blue'?0x4488ff:d.team==='red'?0xff4444:0xffdd88;
+        const isAlly=isTeamMode&&d.team===myTeam;
+        const col=isAlly?0x44cc77:(d.team==='blue'?0x4488ff:d.team==='red'?0xff4444:0xffdd88);
+        const ringCol=isAlly?0x44ff88:0xff6644;
         if(this.otherLayer){
           this.otherLayer.fillStyle(col,0.85); this.otherLayer.fillCircle(d.x,d.y,16);
-          this.otherLayer.lineStyle(2,0xffffff,0.6); this.otherLayer.strokeCircle(d.x,d.y,16);
+          this.otherLayer.lineStyle(3,ringCol,0.9); this.otherLayer.strokeCircle(d.x,d.y,16);
           const hpFrac=Math.max(0,(d.hp||100))/100;
           this.otherLayer.fillStyle(0x000000,0.5); this.otherLayer.fillRect(d.x-18,d.y-38,36,5);
           this.otherLayer.fillStyle(hpFrac>0.5?0x44ff88:0xffaa00,0.9); this.otherLayer.fillRect(d.x-18,d.y-38,Math.round(36*hpFrac),5);
         }
-        if(op.nm) op.nm.setPosition(d.x,d.y-26);
+        if(op.nm){
+          const label=isTeamMode?(isAlly?' [隊]':' [敵]'):'';
+          if(op.nm._teamLabel!==label){ op.nm.setText((d.nickname||'?')+label); op.nm._teamLabel=label; }
+          op.nm.setPosition(d.x,d.y-26);
+        }
       });
     }
 
