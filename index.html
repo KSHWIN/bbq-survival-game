@@ -197,6 +197,7 @@ const IMG = {
     <button class="lobby-btn" onclick="Lobby.showSingle()">🎮 單人遊玩</button>
     <button class="lobby-btn" onclick="Lobby.showCreate()">🏠 開房間（主機）</button>
     <button class="lobby-btn secondary" onclick="Lobby.showJoin()">🚪 加入房間</button>
+    <button class="lobby-btn secondary" onclick="openAnimModal()">🎬 烤肉動畫</button>
   </div>
 
   <!-- Screen: Create Room -->
@@ -284,6 +285,31 @@ const IMG = {
   </div>
 </div>
 <!-- ── / Lobby Overlay ─────────────────────────────── -->
+
+<!-- ── 烤肉動畫 Modal ─────────────────────────────── -->
+<div id="anim-modal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.88);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;">
+  <video id="anim-video" src="烤肉動畫.mp4" controls autoplay style="max-width:90vw;max-height:80vh;border-radius:12px;box-shadow:0 0 40px rgba(255,102,0,0.5);outline:2px solid #ff6600;"></video>
+  <button onclick="closeAnimModal()" style="background:rgba(255,102,0,0.2);border:1.5px solid #ff6600;color:#ffcc44;padding:8px 28px;border-radius:20px;font-size:0.95rem;font-family:'Microsoft JhengHei',sans-serif;cursor:pointer;">✕ 關閉</button>
+</div>
+<script>
+function openAnimModal(){
+  const m=document.getElementById('anim-modal');
+  m.style.display='flex';
+  document.getElementById('anim-video').currentTime=0;
+  document.getElementById('anim-video').play();
+  if(window._gameAC) window._gameAC.suspend();
+}
+function closeAnimModal(){
+  const m=document.getElementById('anim-modal');
+  m.style.display='none';
+  document.getElementById('anim-video').pause();
+  if(window._gameAC) window._gameAC.resume();
+}
+document.getElementById('anim-modal').addEventListener('click',function(e){
+  if(e.target===this) closeAnimModal();
+});
+</script>
+<!-- ── / 烤肉動畫 Modal ──────────────────────────── -->
 
 <div id="game"></div>
 <div id="info">↑↓←→ 移動 &nbsp;|&nbsp; A 推擊 &nbsp;|&nbsp; S 技能 &nbsp;|&nbsp; D 大絕 &nbsp;|&nbsp; R 重開 &nbsp;|&nbsp; ESC 返回選角</div>
@@ -516,6 +542,7 @@ class SelectScene extends Phaser.Scene {
     // ── 選角畫面 BGM ──────────────────────────────────────
     const AC=window.AudioContext||window.webkitAudioContext;
     this.ac=AC?new AC():null;
+    window._gameAC=this.ac;
     this.selBgm=null;
     this.events.once('shutdown',()=>this._stopSelBGM());
     this.time.delayedCall(300,()=>this._startSelBGM());
@@ -599,6 +626,10 @@ class SelectScene extends Phaser.Scene {
     clBtn.on('pointerover',()=>clBtn.setColor('#ffffff'));
     clBtn.on('pointerout', ()=>clBtn.setColor('#ffcc44'));
     clBtn.on('pointerdown',()=>window.open('changelog.html','_blank'));
+    const anBtn=this.add.text(W-16,50,'🎬 烤肉動畫',{fontSize:'14px',color:'#ffcc44',backgroundColor:'#3d1a00',padding:{x:10,y:6},fontFamily:'Microsoft JhengHei, sans-serif'}).setOrigin(1,0).setDepth(30).setInteractive({useHandCursor:true});
+    anBtn.on('pointerover',()=>anBtn.setColor('#ffffff'));
+    anBtn.on('pointerout', ()=>anBtn.setColor('#ffcc44'));
+    anBtn.on('pointerdown',()=>openAnimModal());
   }
 
   // Draw a tiny ability-type icon inside a card container
@@ -1263,6 +1294,10 @@ class GameScene extends Phaser.Scene {
     }
     this.timerTxt =this.add.text(W-14,14,this.levelData.timer+'s',ts(22)).setOrigin(1,0);
     this.add.text(W-14,44,this.levelData.name,ts(10,'#886644')).setOrigin(1,0);
+    const gAnBtn=this.add.text(W-14,62,'🎬',{fontSize:'18px',backgroundColor:'rgba(61,26,0,0.7)',padding:{x:6,y:4}}).setOrigin(1,0).setDepth(30).setInteractive({useHandCursor:true});
+    gAnBtn.on('pointerover',()=>gAnBtn.setAlpha(0.75));
+    gAnBtn.on('pointerout', ()=>gAnBtn.setAlpha(1));
+    gAnBtn.on('pointerdown',()=>openAnimModal());
     this.popTxt   =this.add.text(W/2,G.y-28,'',ts(17,'#ffff44')).setOrigin(0.5).setDepth(30);
     this.statusTxt=this.add.text(W/2,H/2-30,'',{fontSize:'44px',color:'#ff3333',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:6}).setOrigin(0.5).setDepth(40);
     this.subTxt   =this.add.text(W/2,H/2+28,'',ts(20,'#ffaaaa')).setOrigin(0.5).setDepth(40);
