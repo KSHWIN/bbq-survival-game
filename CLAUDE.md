@@ -24,7 +24,13 @@
   - Phaser 補丁（只有手機，在 `let _bbqResizeT` 前面）：`ScaleManager.getParentBounds`（轉的時候用 `parent.clientWidth/Height`，`getBoundingClientRect` 會拿到轉過的外框；`BBQ_ROT` 變了要回 true）、`updateCenter`（用 `canvas.offsetWidth/Height`）、`InputManager.transformPointer`（把螢幕座標轉回沒轉的座標）。搖桿座標走 `jLoc(e)`。
   - 兩邊黑邊太窄（`fit()`：`side<182*U`）→ `#tc.tc-narrow`：A / S / D 排成一直排、搖桿靠邊、時間分數字縮小（不蓋烤盤）。第一次進遊戲畫面有 4 秒提示 `#tc-turn`「📱 把手機轉橫著拿」。
   - 測試 `mobrot.js`（點擊位置、搖桿方向、直 ↔ 橫切換、`?rot=0`）、`rotflip.js`（反覆轉、比對 `canvasBounds`）；量點擊位置要用 `pointer.x / zoom`，不要用 `worldX`（廚師翻面時鏡頭會歪 → 測試偶爾失敗）。補丁 `mob/p4.py`。
-- 橫的時候搖桿 / 按鈕放在兩邊黑邊。
+- 橫的時候搖桿 / 按鈕放在兩邊黑邊（只有「全景」時；放大模式按鈕半透明疊在畫面上）。
+- **放大模式（2026-11，試玩「手機畫面小到不行、沒有全滿」；手機預設開）**：遊戲是照 960×680（約 4:3）畫的，手機 2:1 以上 → 整張縮進去只佔螢幕 64–83%、烤盤又只佔畫面 77%。比賽中（觸控層 `on` 的時候）用 **CSS transform 把 Phaser 畫布放大**到「看得到約 780×440」塞滿手機（iPhone 13：+48% / 真橫 +54%），鏡頭跟著自己的角色（鬼魂跟 `_gp`）。**選角 / 賽前設定 / 說明卡 / 倒數 / 結算還是整張畫面**（0.35 秒過場）。遊戲邏輯沒改，全部在最後一個 `<script>` 的「放大模式」那段：
+  - `Z`（狀態）、`SA`（安全區 px，從隱形的 `#tc-sa` 量）、`zFrame(s)`（掛在 Game scene 的 `postupdate`，每幀算 transform；`Z.can` = 橫的 + 短邊 <560 + 放大 ≥8%）、`zHud`（用 `cameraFilter` 藏遊戲裡的 `_hudObjs` 左上面板 / `_sbTitle` / `_sbTxt` / `_feedTxt` / 大絕提示）、`zPins`（橫幅 `_bannerObjs`、提示 `_tipCur`、`popTxt` / `tiltTxt` / `_noticeTxt` / `effectTxt` / `_netWarnTxt` 搬到看得到的地方；人在上面時橫幅放下面）、`zReset`（scene 關掉 / 換畫布時還原）、`sbUpd`（DOM 排行榜 `#tc-sb`：照抄 `_sbTxt`，超過 5 人只列前 4 + 自己，加 2 行擊殺訊息；用 `textContent`）。
+  - DOM：`#tc.tc-zoom`（上面排成一列、字縮小、按鈕半透明）、右上「全景 / 放大」`#tc-z`（`localStorage bbq_zoom`，`?zoom=0|1`）。吃到能量球 → D 鍵閃一下（`.got`，遊戲裡的能量條被藏了）。
+  - Phaser 補丁跟著改：`updateCenter` 在畫布有 transform 時也走 offsetWidth；`transformPointer` 一律用畫布「現在」的 `getBoundingClientRect()` 算比例再換回 `canvasBounds` 座標（轉 90° 和放大共用，不怕 `canvasBounds` 過期）。`html.bbq-touch #game{overflow:hidden}`。
+  - 代價：畫面稍微糊一點（1.5 倍畫布再放大；不要為了這個把 `BBQ_Z` 調高，白畫面風險）；跟著人走時看不到烤盤另一頭的邊；放大時沒有 🎬 按鈕。
+  - 測試 `mobzoom.js`（`DEV='iPhone 13 landscape'`、`ENG=webkit`、`Q=zoom=0`、`SHOT=1`：塞滿螢幕、四個角落看得到自己、點擊位置、HUD 藏 / 還原、橫幅位置、全景切換、鬼魂、結算、第二局、比賽中轉手機）。舊的 `mobrot.js` / `rotflip.js` / `mobtouch.js` 測的是全景版面 → 加 `ZOOM=0` 跑。補丁 `mob/p5.py`。
 - **白畫面防護（iPhone 按「單人遊玩」變白 —— 原因沒有在真機上確認，推測是 WebGL 畫布太大被 iOS 砍掉）**：手機 `_bbqZoom()` 上限 1.5（畫布 1440×1020；以前沒有 viewport meta 時是 2400×1700 + 抗鋸齒）、`antialiasGL:false`、手機不因為 resize 重建遊戲；`BBQ_GFX` 畫質階梯（`localStorage bbq_gfx`：0 = 1.5 倍 WebGL、1 = 1 倍 WebGL、2 = Canvas；`?gfx=N` 可指定）；`bbqBootMark()` 在開遊戲時寫 `localStorage bbq_boot`，畫出 90 幀才清掉 → 下次開啟發現沒清掉就自動降一級；`webglcontextlost` 也會降級 + 提示。錯誤會用 `bbqToast()` 直接顯示在畫面上，首頁左上有一行小字（`#tc-diag`：畫質 / 螢幕大小 / WebGL 畫布大小）方便使用者截圖回報。
 - iOS 注意：`touch-action` 放在 `html`（`pan-x pan-y` 擋兩指縮放，iOS 不理 `user-scalable=no`）+ `#game` / `#tc`（`none`）；不要用 `vh` / `inset`（用 `%` 和 left/top/right/bottom）；輸入框字要 ≥16px 不然會自動放大；聲音要在 `touchend` / `click` 才能 resume；靜音鍵會把 WebAudio 關掉。
 - 大廳 / 等待室手機版面在 `/* ── 手機版 第二階段`（橫的高度只有約 340px：首頁縮小、表單縮小、等待室整張可捲 + 「開烤」黏在底部、按鈕放大到 38–44px）。

@@ -496,7 +496,8 @@ html.bbq-touch.bbq-rot { --sl:env(safe-area-inset-top,0px); --sr:env(safe-area-i
 html.bbq-touch body { position:fixed; left:0; top:0; right:0; bottom:0; width:auto; height:auto; overscroll-behavior:none;
   -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
 html.bbq-touch input { -webkit-user-select:text; user-select:text; font-size:16px; } /* 小於 16px iPhone 會自動放大整頁 */
-html.bbq-touch #game { position:fixed; left:0; top:0; right:0; bottom:0; width:auto; height:auto; touch-action:none; } /* 100vh 在 iPhone 會比看得到的範圍高 */
+html.bbq-touch #game { position:fixed; left:0; top:0; right:0; bottom:0; width:auto; height:auto; touch-action:none; overflow:hidden; } /* 100vh 在 iPhone 會比看得到的範圍高 */
+html.bbq-touch #game canvas { transform-origin:0 0; } /* 放大模式用 transform 把畫布放大 / 搬位置 */
 html.bbq-touch #lobby-overlay { touch-action:pan-y; }
 html.bbq-touch .pc-only { display:none !important; }
 /* 橫的拿：畫面置中、按鈕在兩邊黑邊。直的拿：整個轉 90°（html.bbq-rot，在下面）；?rot=0 才是舊的「畫面在上面、按鈕在下面（像掌機）」 */
@@ -569,6 +570,27 @@ html.bbq-rot #game, html.bbq-rot #tc { left:0; top:0; right:auto; bottom:auto; w
 #tc.tc-narrow .tc-stat { padding:3px 6px; }
 #tc.tc-narrow #tc-time { font-size:calc(var(--u)*22); }
 #tc.tc-narrow #tc-time.x2, #tc.tc-narrow #tc-score, #tc.tc-narrow #tc-heat { font-size:calc(var(--u)*15); }
+/* 放大模式（#tc.tc-zoom）：比賽畫面塞滿手機、鏡頭跟著自己。上面排成一列，按鈕半透明（底下是烤盤），排行榜改用 DOM 寫在右上 */
+#tc-sa { left:var(--sl); top:var(--st); right:var(--sr); bottom:var(--sb); visibility:hidden; pointer-events:none !important; } /* 量安全區用 */
+#tc-z { font-size:14px; }
+#tc-emo { z-index:3; }
+#tc-sb { display:none; position:absolute; right:0; top:50px; pointer-events:none !important; text-align:right; white-space:nowrap; font-size:calc(var(--u)*12); font-weight:700; line-height:1.32;
+  text-shadow:0 1px 0 #000, 0 0 3px #000, 0 0 3px #000; }
+#tc-sb .fd { font-weight:400; font-size:calc(var(--u)*11); }
+#tc.tc-zoom #tc-sb { display:block; }
+#tc.tc-zoom #tc-tl, #tc.tc-zoom #tc-tr { flex-direction:row; align-items:center; gap:5px; }
+#tc.tc-zoom #tc-tr { flex-direction:row-reverse; }
+#tc.tc-zoom .tc-row { gap:5px; }
+#tc.tc-zoom .tc-stat { padding:3px 6px; }
+#tc.tc-zoom #tc-time { font-size:calc(var(--u)*22); }
+#tc.tc-zoom #tc-time.x2, #tc.tc-zoom #tc-score, #tc.tc-zoom #tc-heat { font-size:calc(var(--u)*15); }
+#tc.tc-zoom .tc-m { background:rgba(42,18,6,.7); }
+#tc.tc-zoom .tc-b { opacity:.64; }
+#tc.tc-zoom .tc-b.dn, #tc.tc-zoom #tc-d.full { opacity:.96; }
+#tc.tc-zoom #tc-base { opacity:.4; }
+#tc.tc-zoom #tc-joy.act #tc-base { opacity:.85; }
+#tc-d.got { animation:tcGot .5s ease-out; }
+@keyframes tcGot { 0% { transform:scale(1.4); box-shadow:0 0 0 4px #fff, 0 0 22px 8px #ff88ff; opacity:1; } 100% { transform:scale(1); } }
 /* 第一次看到橫著畫的畫面：提示把手機轉過來（這個提示是「直的」，因為這時手機還直直拿著） */
 html.bbq-touch #tc-turn { position:fixed; left:50%; top:50%; z-index:9500; transform:translate(-50%,-50%); pointer-events:none; text-align:center; white-space:nowrap;
   background:rgba(42,18,6,.93); border:3px solid #ffd23f; border-radius:18px; padding:12px 22px 12px; color:#fff4d6; font:700 17px/1.4 'Huninn','PingFang TC',sans-serif; box-shadow:0 6px 0 rgba(0,0,0,.4); }
@@ -2790,6 +2812,7 @@ class GameScene extends Phaser.Scene {
 
     // UI
     const ts=(s,col='#ffcc66')=>({fontSize:s+'px',color:col,fontFamily:'sans-serif'});
+    const _h0=this.children.list.length;
     this.add.rectangle(0,0,320,100,0x000000,0.65).setOrigin(0,0);
     this.add.text(12,8,c.name,ts(14,'#ffaa44'));
     this.scoreTxt=this.add.text(200,6,'🏆 0 分',ts(16,'#ffd84a')).setDepth(2);
@@ -2831,6 +2854,7 @@ class GameScene extends Phaser.Scene {
     for(let s=0;s<3;s++) this.seasoningDots.push(this.add.text(138+s*34,112,sdLabels[s],{fontSize:'12px',color:'#888888'}).setDepth(20).setAlpha(0.3));
     // 多汁狀態文字
     this.juicyTxt=this.add.text(240,112,'',{fontSize:'11px',color:'#34d399',fontFamily:'sans-serif',stroke:'#000',strokeThickness:2}).setDepth(20);
+    this._hudObjs=this.children.list.slice(_h0); // 左上面板 + 計時器那一塊：手機放大模式會藏起來（改用 DOM 顯示），見最後一個 script 的 zHud
     this.playerIconTxt=this.add.text(0,0,'',{fontSize:'15px',fontFamily:'sans-serif',stroke:'#000',strokeThickness:3}).setDepth(21).setOrigin(0.5,1);
     // ─────────────────────────────────────────────────────────────
     this.popTxt   =this.add.text(W/2,G.y-28,'',ts(17,'#ffff44')).setOrigin(0.5).setDepth(30);
@@ -4516,7 +4540,7 @@ class GameScene extends Phaser.Scene {
     // 介面
     this._timerShow(sn.tl);
     const list=(sn.e||[]).map(en=>({name:(en.id===sn.cr?'👑':'')+(en.id===myId?'你':en.n),score:en.s,alive:!!en.a,me:en.id===myId})).sort((a,b)=>b.score-a.score);
-    if(!this._sbTxt||!this._sbTxt[0]||!this._sbTxt[0].scene){ this._sbTxt=[]; this.add.text(W-10,112,'排行',{fontSize:'13px',color:'#ffcc66',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:3}).setOrigin(1,0.5).setDepth(30);
+    if(!this._sbTxt||!this._sbTxt[0]||!this._sbTxt[0].scene){ this._sbTxt=[]; this._sbTitle=this.add.text(W-10,112,'排行',{fontSize:'13px',color:'#ffcc66',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:3}).setOrigin(1,0.5).setDepth(30);
       for(let i=0;i<9;i++) this._sbTxt.push(this.add.text(W-10,134+i*21,'',{fontSize:'13px',color:'#ffffff',fontFamily:'sans-serif',stroke:'#000',strokeThickness:3}).setOrigin(1,0.5).setDepth(30)); }
     this._sbTxt.forEach((t,i)=>{ const r=list[i]; t.setText(r?(i+1)+'. '+r.name+(r.alive?'':'✖')+'  '+r.score:'').setColor(r&&r.me?'#ffe066':(r&&r.alive?'#ffffff':'#888888')); });
     this._refreshFeed();
@@ -9350,12 +9374,16 @@ function bbqFitCam(scene){
     return flip;
   };
   SM.updateCenter=function(){
-    const c=this.canvas; if(!window.BBQ_ROT||!c) return uc.call(this);
+    const c=this.canvas; if(!c||(!window.BBQ_ROT&&!c.style.transform)) return uc.call(this);
     c.style.marginLeft=Math.floor((this.parentSize.width-c.offsetWidth)/2)+'px'; c.style.marginTop=Math.floor((this.parentSize.height-c.offsetHeight)/2)+'px';
   };
   IM.transformPointer=function(pointer,pageX,pageY,wasMove){
-    if(window.BBQ_ROT&&this.scaleManager){ const b=this.scaleManager.canvasBounds; // b = 轉過以後畫布在螢幕上的外框；畫面的 x 沿著螢幕往下、y 從螢幕右邊往左
-      if(b&&b.width>0&&b.height>0){ const u=(pageY-b.y)/b.height, v=(b.x+b.width-pageX)/b.width; pageX=b.x+u*b.width; pageY=b.y+v*b.height; } }
+    const sm=this.scaleManager, c=sm&&sm.canvas;
+    if(c&&(window.BBQ_ROT||c.style.transform)){ // r = 畫布「現在」在螢幕上的外框（含轉 90°、放大模式的放大 / 位移）。轉 90° 時畫面的 x 沿著螢幕往下、y 從螢幕右邊往左
+      const r=c.getBoundingClientRect(), b=sm.canvasBounds, ds=sm.displayScale, sx=window.pageXOffset||0, sy=window.pageYOffset||0;
+      if(r.width>0&&r.height>0&&b&&ds&&ds.x>0&&ds.y>0){ let u, v;
+        if(window.BBQ_ROT){ u=(pageY-sy-r.top)/r.height; v=(r.right-(pageX-sx))/r.width; } else { u=(pageX-sx-r.left)/r.width; v=(pageY-sy-r.top)/r.height; }
+        pageX=b.left+u*sm.baseSize.width/ds.x; pageY=b.top+v*sm.baseSize.height/ds.y; } } // Phaser 接著算 (pageX-b.left)*ds.x → 剛好是 u × 畫布寬
     return tp.call(this,pointer,pageX,pageY,wasMove);
   };
 })();
@@ -9864,8 +9892,8 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
     '<div class="tc-b" id="tc-a" data-k="KeyA"><i></i><b>A</b><small>衝撞</small></div></div>'+
     '<div id="tc-tl"><div class="tc-row"><button class="tc-m" id="tc-x" aria-label="離開">✕</button><button class="tc-m" id="tc-q" aria-label="說明">?</button></div>'+
     '<div class="tc-stat" id="tc-time"></div><div class="tc-stat" id="tc-score"></div></div>'+
-    '<div id="tc-tr"><button class="tc-m" id="tc-e" aria-label="表情">😀</button><div class="tc-stat" id="tc-heat"></div><div id="tc-emo"></div></div>'+
-    '<div id="tc-rot">↻ 手機轉橫，畫面更大</div>';
+    '<div id="tc-tr"><button class="tc-m" id="tc-e" aria-label="表情">😀</button><button class="tc-m" id="tc-z" aria-label="放大或全景">全景</button><div class="tc-stat" id="tc-heat"></div><div id="tc-sb"></div><div id="tc-emo"></div></div>'+
+    '<div id="tc-rot">↻ 手機轉橫，畫面更大</div><div id="tc-sa"></div>';
   document.body.appendChild(tc);
   const turnEl=document.createElement('div'); turnEl.id='tc-turn'; turnEl.innerHTML='<i>📱</i>把手機轉橫著拿<small>往左轉（螢幕不會自己轉也沒關係）</small>'; document.body.appendChild(turnEl);
   const toastEl=document.createElement('div'); toastEl.id='tc-toast'; document.body.appendChild(toastEl);
@@ -9882,13 +9910,18 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
   if(typeof Phaser==='undefined') toast('⚠ 遊戲引擎沒載到（網路不穩？）請重新整理網頁',true,15000);
   else if(window.BBQ_CRASHED) toast('上次遊戲沒開成功，這次自動降低畫質再試（畫質 '+window.BBQ_GFX+'）',false,8000);
 
+  // 放大模式的狀態（下面「放大模式」那段在用）：SA = 瀏海 / 圓角要讓開的距離（畫面方向的左上右下，px）
+  const SA={l:0,t:0,r:0,b:0}, Z={pref:true,want:false,can:false,act:false,k:0,cx:null,cy:0,cv:null,s:null,t:0,v:null,m:null,mt:0,tY:.5,uc:0,told:false,tf:''};
+  try{ const q=/[?&]zoom=([01])/.exec(location.search); Z.pref=q?q[1]==='1':localStorage.getItem('bbq_zoom')!=='0'; }catch(_){}
   // 大小：以短邊 375 為基準
   let U=1;
   function fit(){ const iw=window.innerWidth, ih=window.innerHeight, rot=!!window.BBQ_ROT;
     U=Math.max(.8,Math.min(1.45,Math.min(iw,ih)/375)); tc.style.setProperty('--u',U+'px');
+    const sa=$('tc-sa'); if(sa&&tc.clientWidth>0){ SA.l=sa.offsetLeft; SA.t=sa.offsetTop; SA.r=Math.max(0,tc.clientWidth-sa.offsetLeft-sa.offsetWidth); SA.b=Math.max(0,tc.clientHeight-sa.offsetTop-sa.offsetHeight); }
+    Z.mt=0;
     // 橫著的畫面：一邊能放按鈕的寬度 = 黑邊 + 烤盤外面那一圈（畫面寬的 11.5%）。放不下「A 旁邊 S、上面 D」→ 三顆直排（tc-narrow）
     const LW=rot?ih:iw, LH=rot?iw:ih, cw=Math.min(LW,LH*960/680), side=(LW-cw)/2+cw*0.115;
-    tc.classList.toggle('tc-narrow',LW>LH&&side<182*U); }
+    tc.classList.toggle('tc-narrow',!Z.want&&LW>LH&&side<182*U); } // 放大模式按鈕本來就疊在畫面上，不用直排
   fit(); window.addEventListener('resize',fit); window.addEventListener('orientationchange',()=>setTimeout(fit,300));
 
   // ── 搖桿：手指放哪裡，搖桿就出現在哪裡；拉太遠底座會跟著手指 ──
@@ -9948,6 +9981,63 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
     const t='📱 手機版 · 畫質 '+(window.BBQ_GFX|0)+' · '+window.innerWidth+'×'+window.innerHeight+'@'+(Math.round((window.devicePixelRatio||1)*10)/10)+(window.BBQ_ROT?' · 轉橫':'')+r+(window.BBQ_CRASHED?' · 上次沒開成功':'');
     if(diag.textContent!==t) diag.textContent=t; }
 
+  // ── 放大模式（2026-11，「手機畫面小到不行、沒有全滿」）──
+  // 遊戲是照 960×680（約 4:3）畫的，手機是 2:1 以上 → 整張縮進去兩邊都是黑邊、烤盤又只佔畫面 77%。
+  // 做法：比賽中用 CSS transform 把畫布放大到「看得到 780×440 的範圍」塞滿手機，鏡頭跟著自己的角色上下左右移；
+  // 放大後看不到的左上 HUD / 排行榜 → 藏起來（cameraFilter）改用 DOM；橫幅 / 提示這些固定位置的字 → 搬到看得到的地方（zPins）。
+  // 選角 / 賽前設定 / 說明卡 / 倒數 / 結算都還是整張畫面。右上「全景 / 放大」可以切換（localStorage bbq_zoom，?zoom=0|1）。遊戲邏輯沒改。
+  function zHud(s,on){ const cam=s.cameras&&s.cameras.main; if(!cam) return; const id=cam.id;
+    const f=o=>{ if(o&&o.scene){ if(on) o.cameraFilter|=id; else o.cameraFilter&=~id; } };
+    (s._hudObjs||[]).forEach(f); f(s._sbTitle); (s._sbTxt||[]).forEach(f); (s._feedTxt||[]).forEach(f); f(s.ultReadyTxt); f(s._ultCallTxt); }
+  // e = 0（原位）… 1（放大模式的位置）
+  function zPins(s,e){ const v=Z.v||{x0:0,y0:0,Sb:1,LW:W,LH:H}, cl=(a,lo,hi)=>Math.max(lo,Math.min(hi,a));
+    const ucx=cl(v.x0+(SA.l+(v.LW-SA.l-SA.r)/2)/v.Sb,250,W-250), top=v.y0+(SA.t+54)/v.Sb, bot=v.y0+(v.LH-SA.b)/v.Sb;
+    const pin=(o,ox,oy,tx,ty)=>{ if(o&&o.scene) o.setPosition(ox+(tx-ox)*e,oy+(cl(ty,12,H-12)-oy)*e); };
+    const spot=o=>{ if(o._zB===undefined) o._zB=Z.tY<0.4; return cl(o._zB?bot-96/v.Sb:top+38,40,H-40); }; // 人在上面 → 橫幅放下面（出現時決定一次，不跟著跳）
+    const bo=s._bannerObjs; if(bo&&bo[0]&&bo[0].scene){ const dx=(ucx-TOPX)*e, dy=(spot(bo[0])-TOPY)*e;
+      bo[0].setPosition(dx,dy); if(bo[1]&&bo[1].scene) bo[1].setPosition(TOPX+dx,TOPY-13+dy); if(bo[2]&&bo[2].scene) bo[2].setPosition(TOPX+dx,TOPY+14+dy); }
+    const t=s._tipCur; if(t&&!t.ringOnly&&t.title&&t.title.scene){ t.bx=TOPX+(ucx-TOPX)*e; t.by=TOPY+(spot(t)-TOPY)*e; t.title.setPosition(t.bx,t.by-11); if(t.desc&&t.desc.scene) t.desc.setPosition(t.bx,t.by+12); }
+    pin(s.popTxt,W/2,G.y-28,ucx,top+14); pin(s.tiltTxt,W/2,G.y+24,ucx,top+92);
+    pin(s._noticeTxt,W/2-40,G.y+G.h+22,ucx,bot-50/v.Sb);
+    const ef=s.effectTxt; if(ef&&ef.scene) pin(ef,W-14,G.y+G.h+22,ucx+ef.width/2,bot-20/v.Sb);
+    pin(s._netWarnTxt,W/2,G.y+G.h/2-120,ucx,v.y0+0.32*v.LH/v.Sb); }
+  function zReset(){ try{ if(Z.cv&&Z.cv.style) Z.cv.style.transform=''; const s=Z.s; if(s&&s.sys&&s.cameras&&s.cameras.main){ zHud(s,false); zPins(s,0); } }catch(_){}
+    Z.k=0; Z.act=false; Z.cx=null; Z.t=0; Z.tf=''; Z.cv=null; Z.s=null; if(Z.want){ Z.want=false; tc.classList.remove('tc-zoom'); fit(); } }
+  function zFrame(s){ try{
+    const cv=s.game&&s.game.canvas, par=cv&&cv.parentNode; if(!par) return;
+    if(Z.cv!==cv||Z.s!==s){ Z.cv=cv; Z.s=s; Z.k=0; Z.act=false; Z.cx=null; Z.tf=''; Z.mt=0; }
+    const now=performance.now(), dt=Z.t?Math.min(.1,(now-Z.t)/1000):0; Z.t=now;
+    if(!Z.m||now-Z.mt>400){ Z.mt=now; Z.m={LW:par.clientWidth,LH:par.clientHeight,cw:cv.offsetWidth,mx:cv.offsetLeft,my:cv.offsetTop}; } // 版面尺寸不用每幀量
+    const LW=Z.m.LW, LH=Z.m.LH, cw=Z.m.cw, mx=Z.m.mx, my=Z.m.my; if(!(cw>0&&LW>0&&LH>0)) return;
+    const fitS=cw/W, uw=LW-SA.l-SA.r, S=Math.max(fitS,Math.min(uw/780,LH/440)); // S = 螢幕 px / 遊戲座標
+    Z.can=LW>LH&&LH<560&&S>=fitS*1.08; // 直的掌機版面、平板、放大不到 8% 的螢幕 → 不放大
+    const want=Z.can&&Z.pref&&wasOn;
+    if(want!==Z.want){ Z.want=want; tc.classList.toggle('tc-zoom',want); fit(); }
+    Z.k=clamp(Z.k+(want?dt/.35:-dt/.3),0,1);
+    if(Z.k<=0){ if(Z.act){ Z.act=false; cv.style.transform=''; Z.tf=''; zHud(s,false); zPins(s,0); Z.cx=null; } return; }
+    Z.act=true;
+    const e=Z.k*Z.k*(3-2*Z.k), vw=LW/S, vh=LH/S, pl=(s._pOut&&s._gp)?s._gp:s.p, px=pl?pl.x:W/2, py=pl?pl.y:H/2;
+    const tX=clamp((px-G.x)/G.w,0,1), tY=clamp((py-G.y)/G.h,0,1); Z.tY=tY;
+    const xc=W/2-(SA.l+uw/2)/S, xr=clamp((900-vw)/2,0,60), topH=(SA.t+54)/S; // 上面那排 DOM 按鈕高 54px
+    const yMin=Math.max(-30,G.y-topH-46), /* 烤盤上緣離上面那排按鈕 46：站在最上面時頭上的 A/S/D 轉盤、名牌不會被蓋住 */ yMax=Math.max(yMin,Math.min(G.y+G.h+(SA.b+0.3*LH)/S,H+50)-vh); // 人在最下面時畫面多往下捲一點（下面兩個角落是拇指）
+    const gx=xc+xr*(2*tX-1), gy=yMin+(yMax-yMin)*tY;
+    if(Z.cx===null){ Z.cx=gx; Z.cy=gy; } else{ const a=Math.min(1,dt*8); Z.cx+=(gx-Z.cx)*a; Z.cy+=(gy-Z.cy)*a; }
+    const x0f=-mx/fitS, y0f=-my/fitS, Sb=fitS+(S-fitS)*e, x0=x0f+(Z.cx-x0f)*e, y0=y0f+(Z.cy-y0f)*e; // e：整張 → 放大 的過場
+    const tf='translate('+(-x0*Sb-mx).toFixed(2)+'px,'+(-y0*Sb-my).toFixed(2)+'px) scale('+(Sb/fitS).toFixed(4)+')';
+    if(tf!==Z.tf){ Z.tf=tf; cv.style.transform=tf; }
+    Z.v={x0:x0,y0:y0,Sb:Sb,LW:LW,LH:LH,S:S,fitS:fitS}; zHud(s,true); zPins(s,e);
+  }catch(err){ if(!Z.err){ Z.err=1; console.error('[zoom]',err); } } }
+  const zb=$('tc-z'), sbEl=$('tc-sb');
+  zb.addEventListener('pointerdown',e=>{ e.preventDefault(); Z.pref=!Z.pref; try{ localStorage.setItem('bbq_zoom',Z.pref?'1':'0'); }catch(_){}
+    const s=gameScene(); if(s&&s._notice) s._notice(Z.pref?'🔍 放大：畫面跟著你走':'🗺 全景：看整個烤盤','#ffe9c4'); });
+  // 排行榜 + 擊殺訊息：照抄遊戲裡那幾行字（遊戲裡的被 zHud 藏起來了）。人多時只列前 4 名 + 自己
+  function sbUpd(s){ let rows=[]; (s._sbTxt||[]).forEach(t=>{ if(t&&t.scene&&t.text) rows.push([t.text,t.style.color,1,0]); });
+    if(rows.length>5){ const me=rows.findIndex(r=>r[1]==='#ffe066'); rows=rows.slice(0,4).concat([rows[me>=4?me:4]]); }
+    (s._feedTxt||[]).slice(0,2).forEach(t=>{ if(t&&t.scene&&t.text&&t.alpha>0.05) rows.push([t.text,t.style.color,Math.round(t.alpha*90)/100,1]); });
+    const k=JSON.stringify(rows); if(k===sbEl._k) return; sbEl._k=k;
+    while(sbEl.children.length<rows.length) sbEl.appendChild(document.createElement('div'));
+    for(let i=0;i<sbEl.children.length;i++){ const d=sbEl.children[i], r=rows[i]; d.style.display=r?'':'none'; if(r){ d.textContent=r[0]; d.style.color=r[1]; d.style.opacity=r[2]; d.className=r[3]?'fd':''; } } }
+
   // ── 每 0.1 秒看一次遊戲狀態：要不要顯示按鈕、冷卻轉到哪、時間 / 分數 / 熟度（放大寫在畫面外，手機上遊戲裡的字太小）──
   const timeEl=$('tc-time'), scoreEl=$('tc-score'), heatEl=$('tc-heat'), qb=$('tc-q'), rot=$('tc-rot');
   let wasOn=false, hinted=false, turned=false, n=0;
@@ -9962,6 +10052,8 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
     const ov=$('lobby-overlay'), lob=!!(ov&&!ov.classList.contains('hidden')), s=lob?null:gameScene();
     if(!turned&&!lob&&window.BBQ_ROT&&typeof gameInstance!=='undefined'&&gameInstance){ turned=true; turnEl.classList.add('show'); setTimeout(()=>turnEl.classList.remove('show'),4200); } // 第一次進到橫著畫的畫面
     if(turned&&(lob||!window.BBQ_ROT)) turnEl.classList.remove('show');
+    if(s&&!s._bbqZH){ s._bbqZH=true; try{ s.events.on('postupdate',()=>zFrame(s)); s.events.on('shutdown',zReset); s.events.on('destroy',zReset); }catch(_){} } // 放大模式每一幀都要搬畫布
+    if(!s&&(Z.act||Z.want||Z.cv)) zReset();
     const on=!!(s&&!s._resultShown&&!s._introOpen&&s.timerTxt);
     if(on!==wasOn){ wasOn=on; tc.classList.toggle('on',on); emo.classList.remove('open'); xOff();
       if(!on) allUp(); else{ fit(); if(!hinted){ hinted=true; rot.classList.add('show'); setTimeout(()=>rot.classList.remove('show'),6000); } } }
@@ -9980,10 +10072,16 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
       setT(scoreEl,'🏆 '+(m?m[1]:'0')+(st.indexOf('👻')>=0?' 👻':hp?' '+'❤'.repeat(hp):''));
       const hv=parseFloat(s.heatTxt&&s.heatTxt.text); if(ghost||isNaN(hv)) setT(heatEl,''); else{ setT(heatEl,'🔥 '+Math.round(hv)+'%'); heatEl.className='tc-stat'+(hv>=80?' h2':hv>=50?' h1':''); }
       qb.style.display=s.multiplay?'none':'';
+      zb.style.display=Z.can?'':'none'; setT(zb,Z.pref?'全景':'放大');
+      const u2=Math.floor(s.ultCharge||0);
+      if(Z.want){ sbUpd(s);
+        if(u2>Z.uc&&!ghost){ const d=B.KeyD.el; d.classList.remove('got'); void d.offsetWidth; d.classList.add('got'); // 遊戲裡的能量條藏起來了 → 吃到能量球改成 D 鍵閃一下
+          if(!Z.told&&u2<(s.ultMax||3)&&s._notice){ Z.told=true; s._notice('⚡ 大絕能量 '+u2+'/'+(s.ultMax||3)+'（集滿按 D）','#ffb8ff'); } } }
+      Z.uc=u2;
     }catch(_){}
   }
   setInterval(tick,100);
-  window._bbqTouch={key:key,tick:tick,held:held}; // 測試用
+  window._bbqTouch={key:key,tick:tick,held:held,zoom:Z,sa:SA}; // 測試用
 })();
 </script>
 </body>
