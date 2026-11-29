@@ -13,6 +13,14 @@
     window.BBQ_TOUCH=(function(){ try{ const q=new URLSearchParams(location.search).get('mobile'); if(q==='1') return true; if(q==='0') return false;
       return !!(window.matchMedia&&matchMedia('(hover: none) and (pointer: coarse)').matches); }catch(e){ return false; } })();
     if(window.BBQ_TOUCH) document.documentElement.classList.add('bbq-touch');
+    // 手機直的拿 → 遊戲畫面（#game）和觸控層（#tc）自己轉 90° 橫著畫：iPhone 的瀏覽器不能幫使用者轉螢幕，而且很多人鎖著直向。
+    // 大廳（要打字、要捲）維持直的。真的把手機轉橫（系統也跟著轉）→ BBQ_ROT=false，走原本的橫向版面。?rot=0 可以關掉（回到「畫面在上、搖桿在下」）
+    window.BBQ_ROT=false;
+    function bbqRotUpd(){ if(!window.BBQ_TOUCH) return;
+      const de=document.documentElement, w=window.innerWidth, h=window.innerHeight, r=h>w&&!window.BBQ_ROT_OFF;
+      window.BBQ_ROT=r; de.classList.toggle('bbq-rot',r); de.style.setProperty('--rw',w+'px'); de.style.setProperty('--rh',h+'px'); }
+    if(window.BBQ_TOUCH){ try{ window.BBQ_ROT_OFF=new URLSearchParams(location.search).get('rot')==='0'; }catch(e){}
+      bbqRotUpd(); window.addEventListener('resize',bbqRotUpd); window.addEventListener('orientationchange',()=>{ bbqRotUpd(); setTimeout(bbqRotUpd,300); }); }
     function bbqTK(pc,touch){ return window.BBQ_TOUCH?touch:pc; } // 畫面上的字：電腦寫「方向鍵」，手機寫「搖桿」
     // 手機畫質等級（0 正常 / 1 省記憶體 / 2 最保守）。上次開遊戲開到一半整頁掛掉（留著 bbq_boot 記號）→ 自動降一級。?gfx=0/1/2 可以強制
     window.BBQ_GFX=0; window.BBQ_CRASHED=false;
@@ -479,28 +487,31 @@ const TITLE_BG = "data:image/webp;base64,UklGRtxRAgBXRUJQVlA4INBRAgBwLgqdASoABgA
   </style>
 <style id="bbq-touch-css">
 /* ══ 手機版（2026-11）：除了下面這一行「預設藏起來」，其他每一條都掛在 html.bbq-touch 底下 → 電腦完全不套用 ══ */
-#tc, #tc-toast, #tc-diag { display:none; }
+#tc, #tc-toast, #tc-diag, #tc-turn { display:none; }
 html:not(.bbq-touch) .tc-only { display:none !important; }
 html.bbq-touch { background:#0a0400; -webkit-text-size-adjust:100%; text-size-adjust:100%; touch-action:pan-x pan-y; } /* 可以捲、不能兩指放大 / 點兩下放大 */
+/* 瀏海 / 圓角要讓開的距離（遊戲畫面的左右上下）；畫面轉 90° 時跟著換邊 */
+html.bbq-touch { --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); }
+html.bbq-touch.bbq-rot { --sl:env(safe-area-inset-top,0px); --sr:env(safe-area-inset-bottom,0px); --st:env(safe-area-inset-right,0px); --sb:env(safe-area-inset-left,0px); }
 html.bbq-touch body { position:fixed; left:0; top:0; right:0; bottom:0; width:auto; height:auto; overscroll-behavior:none;
   -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
 html.bbq-touch input { -webkit-user-select:text; user-select:text; font-size:16px; } /* 小於 16px iPhone 會自動放大整頁 */
 html.bbq-touch #game { position:fixed; left:0; top:0; right:0; bottom:0; width:auto; height:auto; touch-action:none; } /* 100vh 在 iPhone 會比看得到的範圍高 */
 html.bbq-touch #lobby-overlay { touch-action:pan-y; }
 html.bbq-touch .pc-only { display:none !important; }
-/* 直的拿：畫面在上面、按鈕在下面（像掌機）；橫的拿：畫面置中、按鈕在兩邊黑邊 */
-@media (orientation:portrait) { html.bbq-touch #game { top:env(safe-area-inset-top,0px); bottom:auto; height:70.84vw; } }
+/* 橫的拿：畫面置中、按鈕在兩邊黑邊。直的拿：整個轉 90°（html.bbq-rot，在下面）；?rot=0 才是舊的「畫面在上面、按鈕在下面（像掌機）」 */
+@media (orientation:portrait) { html.bbq-touch:not(.bbq-rot) #game { top:env(safe-area-inset-top,0px); bottom:auto; height:70.84vw; } }
 html.bbq-touch #tc { position:fixed; left:0; top:0; right:0; bottom:0; z-index:9000; pointer-events:none; font-family:'Huninn','PingFang TC',sans-serif; color:#fff4d6; --u:1px; }
 html.bbq-touch #tc.on { display:block; }
 #tc > * { position:absolute; pointer-events:auto; touch-action:none; }
 #tc-joy { left:0; bottom:0; width:40%; top:36%; }
-#tc-base { position:absolute; left:calc(env(safe-area-inset-left,0px) + var(--u)*84); top:calc(100% - env(safe-area-inset-bottom,0px) - var(--u)*82);
+#tc-base { position:absolute; left:calc(var(--sl) + var(--u)*84); top:calc(100% - var(--sb) - var(--u)*82);
   width:calc(var(--u)*116); height:calc(var(--u)*116); transform:translate(-50%,-50%); border-radius:50%; pointer-events:none; opacity:.6; transition:opacity .15s;
   background:radial-gradient(circle, rgba(255,244,214,.08) 0 54%, rgba(255,244,214,.2) 55% 100%); border:2px solid rgba(255,244,214,.5); box-shadow:0 0 0 2px rgba(42,18,6,.55); }
 #tc-joy.act #tc-base { opacity:1; }
 #tc-knob { position:absolute; left:50%; top:50%; width:calc(var(--u)*52); height:calc(var(--u)*52); margin:calc(var(--u)*-26) 0 0 calc(var(--u)*-26);
   border-radius:50%; background:#fff4d6; border:3px solid #2a1206; box-shadow:0 3px 0 rgba(0,0,0,.45); }
-#tc-btns { right:calc(env(safe-area-inset-right,0px) + 8px); bottom:calc(env(safe-area-inset-bottom,0px) + 8px); width:calc(var(--u)*166); height:calc(var(--u)*170); pointer-events:none; }
+#tc-btns { right:calc(var(--sr) + 8px); bottom:calc(var(--sb) + 8px); width:calc(var(--u)*166); height:calc(var(--u)*170); pointer-events:none; }
 .tc-b { position:absolute; border-radius:50%; border:3px solid #2a1206; box-shadow:0 4px 0 rgba(0,0,0,.5); display:flex; flex-direction:column; align-items:center; justify-content:center;
   pointer-events:auto; touch-action:none; overflow:hidden; color:#1a0d05; line-height:1; opacity:.92; }
 .tc-b b { position:relative; z-index:1; font-family:'Bungee','Huninn',sans-serif; font-weight:400; font-size:calc(var(--u)*26); }
@@ -515,9 +526,9 @@ html.bbq-touch #tc.on { display:block; }
 #tc-d { width:calc(var(--u)*66); height:calc(var(--u)*66); right:calc(var(--u)*8); bottom:calc(var(--u)*102); background:#cf95ff; }
 #tc-d.full { box-shadow:0 0 0 3px #ffe066, 0 0 18px 5px rgba(255,224,102,.85); animation:tcPulse .6s ease-in-out infinite alternate; }
 @keyframes tcPulse { to { transform:scale(1.09); } }
-#tc-tl, #tc-tr { display:flex; gap:6px; pointer-events:none; top:calc(env(safe-area-inset-top,0px) + 6px); flex-direction:column; }
-#tc-tl { left:calc(env(safe-area-inset-left,0px) + 6px); align-items:flex-start; }
-#tc-tr { right:calc(env(safe-area-inset-right,0px) + 6px); align-items:flex-end; }
+#tc-tl, #tc-tr { display:flex; gap:6px; pointer-events:none; top:calc(var(--st) + 6px); flex-direction:column; }
+#tc-tl { left:calc(var(--sl) + 6px); align-items:flex-start; }
+#tc-tr { right:calc(var(--sr) + 6px); align-items:flex-end; }
 #tc-tl > *, #tc-tr > * { pointer-events:auto; }
 .tc-row { display:flex; gap:6px; }
 .tc-m { all:unset; box-sizing:border-box; min-width:44px; height:44px; padding:0 9px; border-radius:12px; background:rgba(42,18,6,.85); border:2px solid rgba(255,233,196,.55);
@@ -537,17 +548,34 @@ html.bbq-touch #tc.on { display:block; }
 #tc-rot { display:none; left:50%; top:calc(env(safe-area-inset-top,0px) + 70.84vw + 58px); transform:translateX(-50%); pointer-events:none !important;
   background:rgba(42,18,6,.9); border:2px solid #ffd23f; border-radius:999px; padding:5px 14px; font-size:14px; font-weight:700; white-space:nowrap; }
 @media (orientation:portrait) {
-  html.bbq-touch #tc-tl, html.bbq-touch #tc-tr { top:calc(env(safe-area-inset-top,0px) + 70.84vw + 6px); flex-direction:row; align-items:center; }
-  html.bbq-touch #tc-tr { flex-direction:row-reverse; }
-  html.bbq-touch #tc-joy { top:calc(env(safe-area-inset-top,0px) + 70.84vw + 56px); width:50%; }
-  html.bbq-touch #tc-base { left:50%; top:calc(100% - env(safe-area-inset-bottom,0px) - 9vh - var(--u)*88); }
-  html.bbq-touch #tc-btns { bottom:calc(env(safe-area-inset-bottom,0px) + 9vh); right:calc(env(safe-area-inset-right,0px) + 14px); }
-  html.bbq-touch #tc-rot.show { display:block; }
-  html.bbq-touch #tc-tl, html.bbq-touch #tc-tr, html.bbq-touch .tc-row { gap:5px; }
-  html.bbq-touch .tc-stat { padding:3px 6px; }
-  html.bbq-touch #tc-time { font-size:calc(var(--u)*22); }
-  html.bbq-touch #tc-time.x2, html.bbq-touch #tc-score, html.bbq-touch #tc-heat { font-size:calc(var(--u)*15); }
+  html.bbq-touch:not(.bbq-rot) #tc-tl, html.bbq-touch:not(.bbq-rot) #tc-tr { top:calc(env(safe-area-inset-top,0px) + 70.84vw + 6px); flex-direction:row; align-items:center; }
+  html.bbq-touch:not(.bbq-rot) #tc-tr { flex-direction:row-reverse; }
+  html.bbq-touch:not(.bbq-rot) #tc-joy { top:calc(env(safe-area-inset-top,0px) + 70.84vw + 56px); width:50%; }
+  html.bbq-touch:not(.bbq-rot) #tc-base { left:50%; top:calc(100% - env(safe-area-inset-bottom,0px) - 9vh - var(--u)*88); }
+  html.bbq-touch:not(.bbq-rot) #tc-btns { bottom:calc(env(safe-area-inset-bottom,0px) + 9vh); right:calc(env(safe-area-inset-right,0px) + 14px); }
+  html.bbq-touch:not(.bbq-rot) #tc-rot.show { display:block; }
+  html.bbq-touch:not(.bbq-rot) #tc-tl, html.bbq-touch:not(.bbq-rot) #tc-tr, html.bbq-touch:not(.bbq-rot) .tc-row { gap:5px; }
+  html.bbq-touch:not(.bbq-rot) .tc-stat { padding:3px 6px; }
+  html.bbq-touch:not(.bbq-rot) #tc-time { font-size:calc(var(--u)*22); }
+  html.bbq-touch:not(.bbq-rot) #tc-time.x2, html.bbq-touch:not(.bbq-rot) #tc-score, html.bbq-touch:not(.bbq-rot) #tc-heat { font-size:calc(var(--u)*15); }
 }
+/* 直的拿 → 遊戲畫面 + 觸控層轉 90°（裡面的排版都照「橫的」算）。--rw / --rh = 螢幕寬 / 高（bbqRotUpd 設）。畫面的「上面」在螢幕右邊 → 手機往左轉就是正的 */
+html.bbq-rot #game, html.bbq-rot #tc { left:0; top:0; right:auto; bottom:auto; width:var(--rh); height:var(--rw); transform-origin:0 0; transform:translateX(var(--rw)) rotate(90deg); }
+/* 兩邊黑邊很窄（直拿轉橫、或比較方的手機）：A / S / D 直直排一排、搖桿靠邊一點、字小一點 → 不蓋到烤盤 */
+#tc.tc-narrow #tc-btns { width:calc(var(--u)*92); height:calc(var(--u)*252); }
+#tc.tc-narrow #tc-s { right:calc(var(--u)*11); bottom:calc(var(--u)*104); }
+#tc.tc-narrow #tc-d { right:calc(var(--u)*11); bottom:calc(var(--u)*180); }
+#tc.tc-narrow #tc-base { left:calc(var(--sl) + var(--u)*68); }
+#tc.tc-narrow .tc-stat { padding:3px 6px; }
+#tc.tc-narrow #tc-time { font-size:calc(var(--u)*22); }
+#tc.tc-narrow #tc-time.x2, #tc.tc-narrow #tc-score, #tc.tc-narrow #tc-heat { font-size:calc(var(--u)*15); }
+/* 第一次看到橫著畫的畫面：提示把手機轉過來（這個提示是「直的」，因為這時手機還直直拿著） */
+html.bbq-touch #tc-turn { position:fixed; left:50%; top:50%; z-index:9500; transform:translate(-50%,-50%); pointer-events:none; text-align:center; white-space:nowrap;
+  background:rgba(42,18,6,.93); border:3px solid #ffd23f; border-radius:18px; padding:12px 22px 12px; color:#fff4d6; font:700 17px/1.4 'Huninn','PingFang TC',sans-serif; box-shadow:0 6px 0 rgba(0,0,0,.4); }
+html.bbq-touch #tc-turn.show { display:block; }
+#tc-turn i { display:block; font-style:normal; font-size:46px; line-height:1.25; animation:tcTurn 1.4s ease-in-out infinite; }
+#tc-turn small { display:block; font-size:13px; font-weight:400; opacity:.85; }
+@keyframes tcTurn { 0%,18% { transform:rotate(0deg); } 62%,100% { transform:rotate(-90deg); } }
 html.bbq-touch #tc-toast { display:block; position:fixed; left:50%; top:calc(env(safe-area-inset-top,0px) + 8px); transform:translateX(-50%); z-index:100000; box-sizing:border-box; max-width:92vw;
   background:#2a1206; border:2px solid #ffd23f; color:#fff4d6; border-radius:12px; padding:8px 12px; font:14px/1.45 'Huninn',sans-serif; word-break:break-word; opacity:0; pointer-events:none; transition:opacity .2s; }
 html.bbq-touch #tc-toast.show { opacity:1; pointer-events:auto; }
@@ -9307,6 +9335,30 @@ function bbqFitCam(scene){
   };
   F._bbqTextPatched=true;
 })();
+// 手機直拿時 #game 轉了 90°（html.bbq-rot）：Phaser 用 getBoundingClientRect 量到的是「轉過以後」的外框（寬高相反）
+// → 量大小、置中改用版面尺寸（clientWidth / offsetWidth，不受 transform 影響）；手指座標先轉回來再交給 Phaser。只有手機才裝，電腦完全不動
+(function(){
+  if(!window.BBQ_TOUCH||typeof Phaser==='undefined') return;
+  const SM=Phaser.Scale.ScaleManager.prototype, IM=Phaser.Input.InputManager.prototype;
+  if(SM._bbqRotPatched) return; SM._bbqRotPatched=true;
+  const gpb=SM.getParentBounds, uc=SM.updateCenter, tp=IM.transformPointer;
+  SM.getParentBounds=function(){
+    const rot=!!window.BBQ_ROT, flip=this._bbqRot!==undefined&&this._bbqRot!==rot; this._bbqRot=rot; // 直 ↔ 橫 切換：就算大小剛好一樣也要重排
+    if(!rot||!this.parent) return gpb.call(this)||flip;
+    const w=this.parent.clientWidth, h=this.parent.clientHeight, ps=this.parentSize;
+    if(ps.width!==w||ps.height!==h){ ps.setSize(w,h); return true; }
+    return flip;
+  };
+  SM.updateCenter=function(){
+    const c=this.canvas; if(!window.BBQ_ROT||!c) return uc.call(this);
+    c.style.marginLeft=Math.floor((this.parentSize.width-c.offsetWidth)/2)+'px'; c.style.marginTop=Math.floor((this.parentSize.height-c.offsetHeight)/2)+'px';
+  };
+  IM.transformPointer=function(pointer,pageX,pageY,wasMove){
+    if(window.BBQ_ROT&&this.scaleManager){ const b=this.scaleManager.canvasBounds; // b = 轉過以後畫布在螢幕上的外框；畫面的 x 沿著螢幕往下、y 從螢幕右邊往左
+      if(b&&b.width>0&&b.height>0){ const u=(pageY-b.y)/b.height, v=(b.x+b.width-pageX)/b.width; pageX=b.x+u*b.width; pageY=b.y+v*b.height; } }
+    return tp.call(this,pointer,pageX,pageY,wasMove);
+  };
+})();
 let _bbqResizeT=null;
 window.addEventListener('resize',()=>{
   // 視窗大小變很多時重建畫布（在大廳/選角畫面才重建，遊戲中不打斷）
@@ -9815,6 +9867,7 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
     '<div id="tc-tr"><button class="tc-m" id="tc-e" aria-label="表情">😀</button><div class="tc-stat" id="tc-heat"></div><div id="tc-emo"></div></div>'+
     '<div id="tc-rot">↻ 手機轉橫，畫面更大</div>';
   document.body.appendChild(tc);
+  const turnEl=document.createElement('div'); turnEl.id='tc-turn'; turnEl.innerHTML='<i>📱</i>把手機轉橫著拿<small>往左轉（螢幕不會自己轉也沒關係）</small>'; document.body.appendChild(turnEl);
   const toastEl=document.createElement('div'); toastEl.id='tc-toast'; document.body.appendChild(toastEl);
   let toastT=0, lastMsg='', lastAt=0;
   function toast(msg,err,ms){ const n=Date.now(); if(msg===lastMsg&&n-lastAt<8000) return; lastMsg=msg; lastAt=n;
@@ -9831,7 +9884,11 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
 
   // 大小：以短邊 375 為基準
   let U=1;
-  function fit(){ U=Math.max(.8,Math.min(1.45,Math.min(window.innerWidth,window.innerHeight)/375)); tc.style.setProperty('--u',U+'px'); }
+  function fit(){ const iw=window.innerWidth, ih=window.innerHeight, rot=!!window.BBQ_ROT;
+    U=Math.max(.8,Math.min(1.45,Math.min(iw,ih)/375)); tc.style.setProperty('--u',U+'px');
+    // 橫著的畫面：一邊能放按鈕的寬度 = 黑邊 + 烤盤外面那一圈（畫面寬的 11.5%）。放不下「A 旁邊 S、上面 D」→ 三顆直排（tc-narrow）
+    const LW=rot?ih:iw, LH=rot?iw:ih, cw=Math.min(LW,LH*960/680), side=(LW-cw)/2+cw*0.115;
+    tc.classList.toggle('tc-narrow',LW>LH&&side<182*U); }
   fit(); window.addEventListener('resize',fit); window.addEventListener('orientationchange',()=>setTimeout(fit,300));
 
   // ── 搖桿：手指放哪裡，搖桿就出現在哪裡；拉太遠底座會跟著手指 ──
@@ -9841,12 +9898,14 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
     if(d>r*0.3){ const k=(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8; // 0 右、2 下、4 左、6 上（8 個方向）
       R=k===0||k===1||k===7; L=k>=3&&k<=5; Dn=k>=1&&k<=3; Up=k>=5; }
     key('ArrowLeft',L); key('ArrowRight',R); key('ArrowUp',Up); key('ArrowDown',Dn); }
-  function jMove(e){ const b=joy.getBoundingClientRect(), r=46*U; let dx=e.clientX-b.left-cx, dy=e.clientY-b.top-cy; const d=Math.hypot(dx,dy);
-    if(d>r*1.3){ const k=(d-r*1.3)/d; cx+=dx*k; cy+=dy*k; base.style.left=cx+'px'; base.style.top=cy+'px'; dx=e.clientX-b.left-cx; dy=e.clientY-b.top-cy; }
+  // 手指在搖桿區裡的位置（照「畫面」的方向算：畫面轉 90° 時，畫面的右邊 = 螢幕的下面）
+  function jLoc(e){ const b=joy.getBoundingClientRect(); return window.BBQ_ROT?{x:e.clientY-b.top,y:b.right-e.clientX,w:b.height,h:b.width}:{x:e.clientX-b.left,y:e.clientY-b.top,w:b.width,h:b.height}; }
+  function jMove(e){ const p=jLoc(e), r=46*U; let dx=p.x-cx, dy=p.y-cy; const d=Math.hypot(dx,dy);
+    if(d>r*1.3){ const k=(d-r*1.3)/d; cx+=dx*k; cy+=dy*k; base.style.left=cx+'px'; base.style.top=cy+'px'; dx=p.x-cx; dy=p.y-cy; }
     const d2=Math.hypot(dx,dy), m=d2>r?r/d2:1; knob.style.transform='translate('+(dx*m)+'px,'+(dy*m)+'px)'; jDir(dx,dy); }
   function jReset(){ jid=null; base.style.left=''; base.style.top=''; knob.style.transform=''; joy.classList.remove('act'); jDir(0,0); }
   joy.addEventListener('pointerdown',e=>{ if(jid!==null) return; jid=e.pointerId; try{ joy.setPointerCapture(jid); }catch(_){}
-    const b=joy.getBoundingClientRect(), m=46*U+8; cx=clamp(e.clientX-b.left,m,Math.max(m,b.width-m)); cy=clamp(e.clientY-b.top,m,Math.max(m,b.height-m));
+    const p=jLoc(e), m=46*U+8; cx=clamp(p.x,m,Math.max(m,p.w-m)); cy=clamp(p.y,m,Math.max(m,p.h-m));
     base.style.left=cx+'px'; base.style.top=cy+'px'; joy.classList.add('act'); jMove(e); e.preventDefault(); });
   joy.addEventListener('pointermove',e=>{ if(e.pointerId===jid) jMove(e); });
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>joy.addEventListener(ev,e=>{ if(e.pointerId===jid) jReset(); }));
@@ -9886,12 +9945,12 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
   // ── 首頁左下角一行小字：出問題時截圖這行就知道手機用哪種畫質 ──
   const diag=document.createElement('div'); diag.id='tc-diag'; const land=$('screen-landing'); if(land) land.appendChild(diag);
   function diagUpd(){ let r=''; try{ const g=typeof gameInstance!=='undefined'&&gameInstance; if(g&&g.renderer&&g.canvas) r=' · '+(g.renderer.type===2?'WebGL':'Canvas')+' '+g.canvas.width+'×'+g.canvas.height; }catch(_){}
-    const t='📱 手機版 · 畫質 '+(window.BBQ_GFX|0)+' · '+window.innerWidth+'×'+window.innerHeight+'@'+(Math.round((window.devicePixelRatio||1)*10)/10)+r+(window.BBQ_CRASHED?' · 上次沒開成功':'');
+    const t='📱 手機版 · 畫質 '+(window.BBQ_GFX|0)+' · '+window.innerWidth+'×'+window.innerHeight+'@'+(Math.round((window.devicePixelRatio||1)*10)/10)+(window.BBQ_ROT?' · 轉橫':'')+r+(window.BBQ_CRASHED?' · 上次沒開成功':'');
     if(diag.textContent!==t) diag.textContent=t; }
 
   // ── 每 0.1 秒看一次遊戲狀態：要不要顯示按鈕、冷卻轉到哪、時間 / 分數 / 熟度（放大寫在畫面外，手機上遊戲裡的字太小）──
   const timeEl=$('tc-time'), scoreEl=$('tc-score'), heatEl=$('tc-heat'), qb=$('tc-q'), rot=$('tc-rot');
-  let wasOn=false, hinted=false, n=0;
+  let wasOn=false, hinted=false, turned=false, n=0;
   const setT=(el,t)=>{ if(el._t!==t){ el._t=t; el.textContent=t; } };
   function setCd(code,frac,txt,cls){ const o=B[code]; frac=clamp(frac||0,0,1); const dg=Math.round(frac*360);
     if(o.cd!==dg){ o.cd=dg; o.cdEl.style.setProperty('--cd',dg+'deg'); o.el.classList.toggle('cd',dg>0); }
@@ -9900,7 +9959,9 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
   function gameScene(){ try{ const g=typeof gameInstance!=='undefined'&&gameInstance; if(!g||!g.scene||!g.scene.isActive('Game')) return null; return g.scene.getScene('Game'); }catch(_){ return null; } }
   function tick(){
     if((n++%10)===0) diagUpd();
-    const ov=$('lobby-overlay'), s=(ov&&!ov.classList.contains('hidden'))?null:gameScene();
+    const ov=$('lobby-overlay'), lob=!!(ov&&!ov.classList.contains('hidden')), s=lob?null:gameScene();
+    if(!turned&&!lob&&window.BBQ_ROT&&typeof gameInstance!=='undefined'&&gameInstance){ turned=true; turnEl.classList.add('show'); setTimeout(()=>turnEl.classList.remove('show'),4200); } // 第一次進到橫著畫的畫面
+    if(turned&&(lob||!window.BBQ_ROT)) turnEl.classList.remove('show');
     const on=!!(s&&!s._resultShown&&!s._introOpen&&s.timerTxt);
     if(on!==wasOn){ wasOn=on; tc.classList.toggle('on',on); emo.classList.remove('open'); xOff();
       if(!on) allUp(); else{ fit(); if(!hinted){ hinted=true; rot.classList.add('show'); setTimeout(()=>rot.classList.remove('show'),6000); } } }
