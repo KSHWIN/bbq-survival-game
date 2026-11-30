@@ -1033,7 +1033,7 @@ const CHARS = [
   { key:'corn',     name:'玉米',   img:'char_corn',     speed:115, heatMult:1.0, weight:1.0, ability:'爆米花',   abilityDesc:'熟度≥70%按S引爆，炸飛周圍',          stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★★☆'}, color:0xffee44 },
   { key:'wing',     name:'雞翅',   img:'char_wing',     speed:165, heatMult:1.2, weight:0.8, ability:'短距滑翔', abilityDesc:'可飛越火焰落到另一側',                stats:{'血量':'★☆☆','速度':'★★★','耐熱':'★★☆'}, color:0xddaa44 },
   { key:'shrimp',   name:'蝦子',   img:'char_shrimp',   speed:155, heatMult:1.0, weight:0.7, ability:'彎身彈射', abilityDesc:'蓄力後弧線彈射到指定位置',            stats:{'血量':'★☆☆','速度':'★★★','耐熱':'★★☆'}, color:0xff8866 },
-  { key:'tofu',     name:'豆腐',   img:'char_tofu',     speed:125, heatMult:0.8, weight:0.85, ability:'吸熱護盾', abilityDesc:'4 秒推不動，靠近你的人被彈開並 +10% 熟度',      stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★☆☆'}, color:0xeeeedd },
+  { key:'tofu',     name:'豆腐',   img:'char_tofu',     speed:125, heatMult:0.8, weight:0.85, ability:'硬化護盾', abilityDesc:'4 秒推不動，撞你的人被彈開並 +10% 熟度',      stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★☆☆'}, color:0xeeeedd },
   { key:'bacon',    name:'培根',   img:'char_bacon',    speed:105, heatMult:1.15, weight:1.0, ability:'捲縮甩打', abilityDesc:'旋轉陀螺，甩飛周圍所有食材',          stats:{'血量':'★☆☆','速度':'★★☆','耐熱':'★★★'}, color:0xdd4422 },
   { key:'pepper',   name:'青椒',   img:'char_pepper',   speed:135, heatMult:1.25,weight:0.8, ability:'噴辣氣',   abilityDesc:'使接觸食材減速並附加熟度+10%',        stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★★☆'}, color:0x44cc44 },
   { key:'saury',    name:'秋刀魚', img:'char_saury',    speed:125, heatMult:1.0, weight:1.2, ability:'刀型衝刺', abilityDesc:'沿長軸高速衝刺，撞飛沿路食材',        stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★★☆'}, color:0x8899cc },
@@ -2171,7 +2171,7 @@ class SelectScene extends Phaser.Scene {
       corn:'5 秒狂射約 60 顆爆米花，會追著最近的人打；射中就彈飛、定住、+3% 熟度',
       wing:'速度爆升 1.8 倍、衝撞推力大增，持續 5 秒',
       shrimp:'蓄力3秒後釋放寬幅海浪，可邊倒數邊調整方向，沿路敵人強力推出',
-      tofu:'瞬間降低熱度 70%，展開護盾抵擋後續傷害',
+      tofu:'凍住附近的人 2.5 秒，6 秒內撞他飛 2.5 倍；自己 5 秒不怕火、不會烤熟',
       bacon:'全場煙霧瀰漫，所有敵人速度減半，持續 5 秒',
       pepper:'強力衝擊圓環向外爆發，暈眩全場敵人 2.5 秒',
       saury:'高速彈珠模式！在場內瘋狂亂彈，碰到即飛出！'
@@ -3156,6 +3156,16 @@ class GameScene extends Phaser.Scene {
       let best=null, bd=260;
       this.ultOrbs.forEach(o=>{ if(o.preSpawn) return; const d=Math.hypot(o.x-e.x,o.y-e.y); if(d<bd){ bd=d; best=o; } });
       if(best){ const S=[0.08,0.16,0.26][diff]; e.vx+=(best.x-e.x)/(bd||1)*S; e.vy+=(best.y-e.y)/(bd||1)*S; }
+    }
+    // ⑧ 道具：附近有就去撿。一個道具只有一隻 AI 會去（不會整群衝過去）、簡單難度不搶、
+    //    剛出現的先不理（玩家有時間先拿）、在火裡 / 剝落區 / 洞邊的不拿。以前 AI 只有剛好踩到才撿 → 道具幾乎都是玩家的。
+    if(diff>0&&this.mapItems&&this.mapItems.length){
+      const R=[0,160,230][diff], S=[0,0.13,0.22][diff], W=[0,1.5,0.6][diff], now=this.time.now;
+      let best=null, bd=R;
+      this.mapItems.forEach(it=>{ if(12-it.life<W) return;
+        const o=it._ai; if(o&&o!==e&&o.alive&&!o.isGhost&&now-(it._aiT||0)<400) return; // 別隻 AI 已經在搶
+        const d=Math.hypot(it.x-e.x,it.y-e.y); if(d<bd&&inGrill(it.x,it.y,12)&&!this.onFire(it.x,it.y)){ bd=d; best=it; } });
+      if(best){ best._ai=e; best._aiT=now; e.vx+=(best.x-e.x)/(bd||1)*S; e.vy+=(best.y-e.y)/(bd||1)*S; }
     }
     // ④ 中心熱區模式：不燙時待中圈，變熱就往外圈涼的地方（但不貼邊）
     if(this.heatMode==='ring'){
@@ -6444,13 +6454,6 @@ class GameScene extends Phaser.Scene {
     if(this.heatMode==='ring'&&!fireImmune){ const _rh=this._ringHeat(this.p.x,this.p.y); if(_rh>0) this._hAdd(_rh>=6?'待在中心高溫區':'待在中圈（微熱）',_rh*mult*dt,heatCap); }
     if(this.heatMode==='crowd'&&!fireImmune){ const _ch=this._crowdHeat(this.p.x,this.p.y); if(_ch>0) this._hAdd('站在熱區裡（人擠出來的）',_ch*mult*dt,heatCap); }
     if(ae.toxic>0) this._hAdd('焦糖中毒',18*dt,heatCap);
-    if(shieldOn){
-      this.enemies.forEach(e=>{
-        if(!e.alive) return;
-        const d=Math.hypot(this.p.x-e.x,this.p.y-e.y);
-        if(d<120){const absorb=5*dt;e.heat=Math.max(0,e.heat-absorb);this._hAdd('護盾吸別人的熱',absorb*0.5,130,true);}
-      });
-    }
     { const _mv=Math.hypot(this.p.x-(this._stX??this.p.x),this.p.y-(this._stY??this.p.y))/(dt||0.016); this._stX=this.p.x; this._stY=this.p.y;
       const _key=this.keys.left.isDown||this.keys.right.isDown||this.keys.up.isDown||this.keys.down.isDown||GKEYS['ArrowLeft']||GKEYS['ArrowRight']||GKEYS['ArrowUp']||GKEYS['ArrowDown'];
       this._stillT=((_mv-(this._windMv||0))>25||_key)?0:(this._stillT||0)+dt; } // 被風吹著走不算有在動 // 以前只看自己的速度：被推飛、撐住傾斜、被定住都會算成「站著不動」
@@ -6798,7 +6801,7 @@ class GameScene extends Phaser.Scene {
               }
             if(this.abilityActive&&this.abilityActive.pushImmune){
               this.showPop('🛡 推不動！'); e.pushTimer=pushCd;
-              if(this.abilityActive.reflect){ // 豆腐吸熱護盾：推你的人被彈開 +10% 熟度
+              if(this.abilityActive.reflect){ // 豆腐硬化護盾：推你的人被彈開 +10% 熟度
                 const _rx=(e.x-this.p.x)/pd, _ry=(e.y-this.p.y)/pd; e.heat=Math.min(100,(e.heat||0)+10); e._lastHitBy='player'; e._lastHitT=this.time.now;
                 this._charImpact(e.anim,_rx,_ry,1); this.tweens.add({targets:e,x:e.x+_rx*110,y:e.y+_ry*110,duration:240,ease:'Cubic.easeOut',onComplete:()=>this.checkEnemyFall(e,i)});
               }
@@ -7160,7 +7163,7 @@ class GameScene extends Phaser.Scene {
     const aa2=this.abilityActive;
     if(aa2&&aa2.type==='armor')  eff2.push('裝甲 '+aa2.timer.toFixed(1)+'s');
     if(aa2&&aa2.type==='glide')  eff2.push('滑翔不怕火 '+aa2.timer.toFixed(1)+'s');
-    if(aa2&&aa2.type==='shield') eff2.push('護盾吸熱 '+aa2.timer.toFixed(1)+'s');
+    if(aa2&&aa2.type==='shield') eff2.push('🛡 推不動 '+aa2.timer.toFixed(1)+'s');
     if(aa2&&aa2.type==='spin')   eff2.push('旋轉中…');
     this.effectTxt.setText(eff2.join('  '));
     // 繪製
@@ -8180,13 +8183,12 @@ class GameScene extends Phaser.Scene {
         this.showPop('🪽 火海轟炸！'+bbqTK('方向鍵','搖桿')+'移動準心，[S]投彈！');
         break;}
       case 'tofu':{
-        // 吸熱冰封：熟度上限200%＋強力吸熱＋凍結 (5秒)
+        // 冷卻護盾：附近的人凍住 2.5 秒 + 凍脆 6 秒；自己 5 秒不怕火、不會被烤熟。
+        // （以前會把別人的熱吸到自己身上：自己變燙、對手變涼更難撞飛 → 放了反而輸）
         this.ultState={type:'tofu',timer:5,heatMax:200,absorbTimer:0};
         aliveE.forEach(e=>{
           const d=Math.hypot(this.p.x-e.x,this.p.y-e.y);
           if(d<220){
-            const absorb=Math.min(e.heat,55); e.heat=Math.max(0,e.heat-absorb);
-            this._hAdd('大絕吸別人的熱',absorb*0.8,200,true);
             e.stunTimer=(e.stunTimer||0)+2.5; e._brittleT=this.time.now+6000; // 凍脆：6 秒內被撞飛 2.5 倍
             for(let ic=0;ic<8;ic++){const ang=ic*Math.PI/4;const icg={r:0};const icfx=this.add.graphics().setDepth(24);
               this.tweens.add({targets:icg,r:1,duration:400,ease:'Quad.easeOut',
@@ -8203,7 +8205,7 @@ class GameScene extends Phaser.Scene {
               icfx.lineStyle(2,0xccffff,icg.a*0.6);icfx.strokeCircle(icx,icy,icg.r*40);},
             onComplete:()=>{this.tweens.add({targets:icg,a:0,duration:4000,onComplete:()=>icfx.destroy()});}});}
         this.cameras.main.shake(300,0.018);
-        this.showPop('💧 吸熱冰封！附近的人凍脆了：6 秒內撞他飛 2.5 倍！');
+        this.showPop('🧊 冷卻護盾！附近的人凍脆了：6 秒內撞他飛 2.5 倍！');
         break;}
       case 'bacon':{
         this.enemyCC.slow=Math.max(this.enemyCC.slow,14); this.enemies.forEach(e=>{ if(e.alive) e._smokeT=this.time.now+9000; }); // 煙燻：9 秒內撞人飛 1.6 倍
@@ -8574,8 +8576,7 @@ class GameScene extends Phaser.Scene {
       if(us.absorbTimer<=0){
         this.enemies.filter(e=>e.alive).forEach(e=>{
           const d=Math.hypot(this.p.x-e.x,this.p.y-e.y);
-          if(d<150){const absorb=10*dt;e.heat=Math.max(0,e.heat-absorb);this._hAdd('大絕吸別人的熱',absorb*0.5,200,true);
-            if(e.heat<3)e.stunTimer=Math.max(e.stunTimer||0,0.4);}
+          if(d<150&&!e.isGhost) e._brittleT=Math.max(e._brittleT||0,this.time.now+1500); // 冷氣圈：大絕期間靠近你的人也會凍脆
         });
         if(Math.random()<0.25){
           const ang=Math.random()*Math.PI*2,r=50+Math.random()*65;
@@ -8606,15 +8607,21 @@ class GameScene extends Phaser.Scene {
       // 彈珠模式：自動高速移動，碰邊反彈，碰敵人立刻飛出
       const _smv=us.speed*dt;
       let _snx=this.p.x+us.vx*_smv, _sny=this.p.y+us.vy*_smv;
-      // 邊緣反彈
-      if(_snx<G.x+14||_snx>G.x+G.w-14){us.vx*=-1;_snx=Phaser.Math.Clamp(_snx,G.x+14,G.x+G.w-14);
-        this.cameras.main.shake(120,0.008);us.speed=Math.min(us.speed*1.12,620);
-        const br={r:0};const bg=this.add.graphics().setDepth(24);
-        this.tweens.add({targets:br,r:1,duration:200,onUpdate:()=>{bg.clear();bg.lineStyle(4*(1-br.r),0xeeeeff,1-br.r);bg.strokeCircle(_snx,_sny,br.r*45);},onComplete:()=>bg.destroy()});}
-      if(_sny<G.y+14||_sny>G.y+G.h-14){us.vy*=-1;_sny=Phaser.Math.Clamp(_sny,G.y+14,G.y+G.h-14);
-        this.cameras.main.shake(120,0.008);us.speed=Math.min(us.speed*1.12,620);
-        const br2={r:0};const bg2=this.add.graphics().setDepth(24);
-        this.tweens.add({targets:br2,r:1,duration:200,onUpdate:()=>{bg2.clear();bg2.lineStyle(4*(1-br2.r),0xeeeeff,1-br2.r);bg2.strokeCircle(_snx,_sny,br2.r*45);},onComplete:()=>bg2.destroy()});}
+      // 邊緣反彈：用「現在的邊」（外圈剝落後往內縮；正在預告剝落的那一圈也算），中間燒穿的洞、破洞也會彈開。
+      // 以前固定在原本的邊反彈 → 外圈剝落後一彈就掉出場。
+      const _sPad=14+Math.min(this.shrinkMax||0,(this.shrinkPad||0)+(this.shrinkWarning?(this.shrinkStep||0):0));
+      const _sL=G.x+_sPad, _sR=G.x+G.w-_sPad, _sT=G.y+_sPad, _sB=G.y+G.h-_sPad;
+      const _sBounce=()=>{ this.cameras.main.shake(120,0.008); us.speed=Math.min(us.speed*1.12,620);
+        const bx=_snx, by=_sny, br={r:0}, bg=this.add.graphics().setDepth(24);
+        this.tweens.add({targets:br,r:1,duration:200,onUpdate:()=>{ if(!bg.scene) return; bg.clear();bg.lineStyle(4*(1-br.r),0xeeeeff,1-br.r);bg.strokeCircle(bx,by,br.r*45);},onComplete:()=>{ if(bg.scene) bg.destroy(); }}); };
+      if(_snx<_sL||_snx>_sR){ const w=_snx<_sL?1:-1, fl=us.vx*w<0; us.vx=w*Math.abs(us.vx); _snx=Phaser.Math.Clamp(_snx,_sL,_sR); if(fl) _sBounce(); }
+      if(_sny<_sT||_sny>_sB){ const w=_sny<_sT?1:-1, fl=us.vy*w<0; us.vy=w*Math.abs(us.vy); _sny=Phaser.Math.Clamp(_sny,_sT,_sB); if(fl) _sBounce(); }
+      { const _sC=[]; const _cr=this._coreR(); if(_cr>0) _sC.push([G.x+G.w/2,G.y+G.h/2,_cr+16]);
+        (this.holes||[]).forEach(h=>{ if(h.state==='active') _sC.push([h.x,h.y,(h.r||22)*0.8+12]); });
+        _sC.forEach(c=>{ const dx=_snx-c[0], dy=_sny-c[1], d=Math.hypot(dx,dy); if(d>=c[2]) return;
+          const nx=d>0?dx/d:1, ny=d>0?dy/d:0, vn=us.vx*nx+us.vy*ny;
+          _snx=Phaser.Math.Clamp(c[0]+nx*c[2],_sL,_sR); _sny=Phaser.Math.Clamp(c[1]+ny*c[2],_sT,_sB);
+          if(vn<0){ us.vx-=2*vn*nx; us.vy-=2*vn*ny; _sBounce(); } }); }
       this.p.x=_snx; this.p.y=_sny;
       if(this.playerSprite)this.playerSprite.setPosition(this.p.x,this.p.y);
       // 魚骨殘影
@@ -8687,6 +8694,7 @@ class GameScene extends Phaser.Scene {
       this.tweens.add({targets:this.playerSprite,scaleX:sc,scaleY:sc,alpha:1,duration:300});
       this.playerSprite.clearTint();
     }
+    if(us.heatMax) this.heat=Math.min(99,this.heat); // 豆腐：大絕中上限 200%，結束時壓回來（以前超過 100% 一結束就當場烤熟）
     this.ultState=null;
     this.showPop('大絕狀態結束');
   }
@@ -9462,7 +9470,7 @@ const Lobby = {
     corn:'5 秒狂射爆米花，射中彈飛＋定住',
     wing:'5 秒內速度 ×1.8、推力大增',
     shrimp:'蓄力 3 秒放出海浪，沿路的人全推走',
-    tofu:'熱度 -70%，再開護盾擋傷害',
+    tofu:'凍住附近的人，6 秒內撞他飛 2.5 倍',
     bacon:'全場煙霧，對手速度減半',
     pepper:'衝擊波向外爆開，暈眩全場 2.5 秒',
     saury:'彈珠模式：滿場亂彈，碰到就飛'
@@ -9549,7 +9557,7 @@ const Lobby = {
       {key:'corn',   name:'玉米',  color:0xffee44,ability:'爆米花',    abilityDesc:'熟度≥70%按S引爆，炸飛周圍',      stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★★☆'}},
       {key:'wing',   name:'雞翅',  color:0xddaa44,ability:'短距滑翔',  abilityDesc:'可飛越火焰落到另一側',            stats:{'血量':'★☆☆','速度':'★★★','耐熱':'★★☆'}},
       {key:'shrimp', name:'蝦子',  color:0xff8866,ability:'彎身彈射',  abilityDesc:'蓄力後弧線彈射到指定位置',        stats:{'血量':'★☆☆','速度':'★★★','耐熱':'★★☆'}},
-      {key:'tofu',   name:'豆腐',  color:0xeeeedd,ability:'吸熱護盾',  abilityDesc:'吸收周圍食材熟度，自身上限+30%',  stats:{'血量':'★★☆','速度':'★☆☆','耐熱':'★☆☆'}},
+      {key:'tofu',   name:'豆腐',  color:0xeeeedd,ability:'硬化護盾',  abilityDesc:'4 秒推不動，撞你的人被彈開並 +10% 熟度',  stats:{'血量':'★★☆','速度':'★☆☆','耐熱':'★☆☆'}},
       {key:'bacon',  name:'培根',  color:0xdd4422,ability:'捲縮甩打',  abilityDesc:'旋轉陀螺，甩飛周圍所有食材',      stats:{'血量':'★☆☆','速度':'★★☆','耐熱':'★★★'}},
       {key:'pepper', name:'青椒',  color:0x44cc44,ability:'噴辣氣',    abilityDesc:'使接觸食材減速並附加熟度+10%',    stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★★☆'}},
       {key:'saury',  name:'秋刀魚',color:0x8899cc,ability:'刀型衝刺',  abilityDesc:'沿長軸高速衝刺，撞飛沿路食材',    stats:{'血量':'★★☆','速度':'★★☆','耐熱':'★★☆'}},
