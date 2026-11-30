@@ -1054,6 +1054,22 @@ const LEVELS = [
   {key:'lv4',name:'地獄料理直播', sub:'中間燒穿＋外圈崩塌', mech:'🔥 兩頭夾擊：中間燒穿、外圈也剝落、雙叉子', core:{start:10,first:55,step:20,gap:6,max:100}, shrinkMax:72, diff:5, timer:45, heatMod:1.5, forkMod:2.5, tiltMod:1.5, fireCnt:12, fireC1:0xcc0055,fireC2:0xff44cc },
 ];
 
+// ══ 調數值（網址加 ?tune=1 才有面板可以拉；平常就是下面這些固定數字，行為跟以前一樣）══
+// 連線時以房主的數值為準（房主跑整場遊戲）。面板在最後一個 <script>。
+const BBQ_T_DEF={ push:140, aiPush:95, dash:115, dashV:560, dashCD:1.2, whiffCD:0.5, openMs:700, openMul:1.35, hkB:0.55, hkS:2.0,
+  fire:26, xfer:10, passive:0.7, stillT:1.5, koCool:30,
+  timeMul:1, lives:3, inv:2, orbGap:7, itemGap:1, evGap:1, x2T:10 };
+const BBQ_T=Object.assign({},BBQ_T_DEF); window.BBQ_T=BBQ_T; window.BBQ_T_DEF=BBQ_T_DEF;
+// 固定亂數種子（模擬 / 測試用；沒呼叫就完全不影響）：bbqSeed(123) 之後 Math.random 是可以重現的序列，bbqSeed(null) 還原。?seed=123 也行
+const _bbqRand0=Math.random;
+function bbqSeed(n){
+  if(n==null){ Math.random=_bbqRand0; return; }
+  let a=(n>>>0)||1;
+  Math.random=function(){ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+}
+window.bbqSeed=bbqSeed;
+try{ const q=/[?&]seed=(\d+)/.exec(location.search); if(q) bbqSeed(+q[1]); }catch(_){}
+
 var _gPad=0, _gCore=0; // 外圈剝落的寬度 / 中間燒穿的洞半徑（GameScene 設定）：掉出去的判定跟著變
 const BBQ_SKILL_CD={pork:6,beef:6,mushroom:5,corn:6,wing:6,shrimp:5,tofu:7,bacon:6,pepper:7,saury:5};
 const BBQ_SKILL_NAME={pork:'🛢 滑油衝刺',beef:'🐮 堅實裝甲',mushroom:'🍄 縮水跳躍',corn:'🍿 玉米散射',wing:'🪶 起飛搧風',shrimp:'🦐 彎身彈射',tofu:'🛡 護盾硬化',bacon:'🥓 捲身旋打',pepper:'🌶 噴辣氣',saury:'🐟 刀型衝刺'};
@@ -2621,7 +2637,7 @@ class GameScene extends Phaser.Scene {
   create(){
     bbqFitCam(this);
     const c=this.charData;
-    this.heat=0; this._heatLog={}; this.alive=true; this.pushCD=0; this.timeLeft=this.levelData.timer;
+    this.heat=0; this._heatLog={}; this.alive=true; this.pushCD=0; this.timeLeft=Math.round(this.levelData.timer*BBQ_T.timeMul);
     this.lastDir={x:1,y:0}; this.firePhase=0; this.pushWas=false; this.wobbleTween=null; this.dashState=null; this.dashTrail=[];
     this.fx=bbqFx(); // 場地效果開關
     this.stats={pushes:0,hits:0,kos:0,pushed:0}; // 本局統計（結算顯示）
@@ -2632,7 +2648,7 @@ class GameScene extends Phaser.Scene {
     if(this.fx&&this.fx.ultOrb){ this.ultCharge=this.fx.ultStart?3:0; this.ultOrbTimer=3; } // 能量球模式：大絕從 0 開始
     this._ultFreeze=0;
     this._eAlive=null; this._feed=[]; this._feedTxt=null; this._lastHeatSrc=null;
-    this.lives=3; this._pOut=false; this._revived=false; this._finishing=false; this.bombs=[]; this._ghostCD=0; this._gp=null; this._stillT=0;
+    this.lives=BBQ_T.lives; this._pOut=false; this._revived=false; this._finishing=false; this.bombs=[]; this._ghostCD=0; this._gp=null; this._stillT=0;
     this._foilLayer=null; this._foilTx=null; this._foilMax=null; this._foilWas=0; this._foilHitT=0; this._nfx=null;
     this._lfTxt=null; this._lfLayer=null; this._bombLayer=null; this._pBombBy=null; this._pBombT=0;
     this.time.delayedCall(0,()=>this._refreshScoreTxt());
@@ -2720,7 +2736,7 @@ class GameScene extends Phaser.Scene {
       const _c=_lv.core; _gCore=0; this.core=_c?{on:true,R:0,next:0,warn:false,warnT:0,timer:_c.start,first:_c.first,step:_c.step,gap:_c.gap,max:_c.max}:{on:false,R:0}; }
     this.evtTimer=1e9; this.evtQueue=[];
     this.holes=[]; this.holeTimer=1e9;
-    this._dirT=8+Math.random()*2; this._dirLast=null; this._dirLog=[]; this._dirGap=false; this._dirRand=null; this._nem={}; this._koPair={}; this._openUntil=0; // 事件導演：第一個大事件約 8–10 秒
+    this._dirT=(8+Math.random()*2)*BBQ_T.evGap; this._dirLast=null; this._dirLog=[]; this._dirGap=false; this._dirRand=null; this._nem={}; this._koPair={}; this._openUntil=0; // 事件導演：第一個大事件約 8–10 秒
 
     // 圖層
     this.trailLayer=this.add.graphics().setDepth(9);
@@ -2780,7 +2796,7 @@ class GameScene extends Phaser.Scene {
     this.enemies=_roster.map((it,i)=>{ const ch=it.ch; return {
       x:EPOS[i].x, y:EPOS[i].y, r:18,
       vx:it.pid?0:EPOS[i].vx, vy:it.pid?0:EPOS[i].vy,
-      remote:!!it.pid, pid:it.pid||null, ck:ch.key, lives:3,
+      remote:!!it.pid, pid:it.pid||null, ck:ch.key, lives:BBQ_T.lives,
       heat:0, alive:true, label:it.pid?(it.nick||'玩家'):ch.name, img:ch.img, weight:ch.weight||1.0,
       chargeTimer:1.5+Math.random()*2, charging:false, chDx:1, chDy:0, chargeTime:0,
       pushTimer:3+Math.random()*3, abilTimer:5+Math.random()*4, abilActive:false,
@@ -2837,7 +2853,7 @@ class GameScene extends Phaser.Scene {
     for(let u=0;u<3;u++){
       this.ultDots.push(this.add.circle(90+u*22,100,8,0x333333).setStrokeStyle(2,0x000000,0.6).setDepth(20));
     }
-    this.timerTxt =this.add.text(W-14,14,this.levelData.timer+'s',ts(22)).setOrigin(1,0);
+    this.timerTxt =this.add.text(W-14,14,Math.round(this.levelData.timer*BBQ_T.timeMul)+'s',ts(22)).setOrigin(1,0);
     this.add.text(W-14,44,this.levelData.name,ts(10,'#886644')).setOrigin(1,0);
     const gAnBtn=this.add.text(W-14,62,'🎬',{fontSize:'18px',backgroundColor:'rgba(61,26,0,0.7)',padding:{x:6,y:4}}).setOrigin(1,0).setDepth(30).setInteractive({useHandCursor:true});
     gAnBtn.on('pointerover',()=>gAnBtn.setAlpha(0.75));
@@ -2884,7 +2900,7 @@ class GameScene extends Phaser.Scene {
       if(this.timeLeft===20&&window.BBQMusic) BBQMusic.setIntensity(1); // 最後 20 秒：音樂加速
       if(this.timeLeft===20&&this.fx&&(this.fx.fire||this.heatMode!=='fire')){ this._fireMul=1.35;
         this._banner('🔥 火力全開！',this.heatMode==='crowd'?'最後 20 秒：熱區變大、更燙':this.heatMode==='ring'?'最後 20 秒：中間的高溫區變大了':'最後 20 秒：火變大、熄了很快又燒起來'); this._addTrauma(0.35); }
-      if(this.timeLeft===10){ this._banner('⚡ 最後 10 秒：分數加倍！','撞中、擊落通通 ×2 — 還來得及逆轉'); this.playSound('good'); }
+      if(BBQ_T.x2T>0&&this.timeLeft===BBQ_T.x2T){ this._banner('⚡ 最後 '+BBQ_T.x2T+' 秒：分數加倍！','撞中、擊落通通 ×2 — 還來得及逆轉'); this.playSound('good'); }
       if(this.timeLeft<=0) this.endGame(!this._pOut,true);
     }});
     this._setupHelpUI(); // 操作說明卡 + 底部按鍵列 + 震動系統
@@ -3059,7 +3075,7 @@ class GameScene extends Phaser.Scene {
   // 撞人傳熱：推的人 -15%、被撞的人 +15%（from/to 為 null 代表玩家）
   _xferHeat(from,to){
     if(!this.fx||!this.fx.heatXfer) return;
-    const A=10; // 模擬結果：15% 太快把人烤熟，回合不到 20 秒就結束
+    const A=BBQ_T.xfer; // 模擬結果：15% 太快把人烤熟，回合不到 20 秒就結束
     if(from===null){ const d=Math.min(A/2,this.heat); this.heat-=d; if(d>0.5) this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,'-'+Math.round(d)+'% 🧊','#8fe8ff'); }
     else from.heat=Math.max(0,(from.heat||0)-A/2);
     if(to===null){ this._hAdd(from?'被撞傳熱':'被撞傳熱',A); this._lastHeatSrc=from?'被 '+from.label+' 撞到傳熱':'被撞傳熱'; this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,'+'+A+'% 🔥','#ff7a4a'); }
@@ -3607,7 +3623,7 @@ class GameScene extends Phaser.Scene {
   _revivePlayer(){
     this._revived=true; this._pOut=false; this.lives=1; this._gp=null; this._gChg=false; this._gCh=0;
     const _ox=this.p.x, _oy=this.p.y;
-    const pos=this._pickSafeSpot(); this.p.x=pos.x; this.p.y=pos.y; this.pv={x:0,y:0}; this.heat=30; this._heatLog={'復活時就有':30}; this._ghostT=2.0;
+    const pos=this._pickSafeSpot(); this.p.x=pos.x; this.p.y=pos.y; this.pv={x:0,y:0}; this.heat=30; this._heatLog={'復活時就有':30}; this._ghostT=BBQ_T.inv;
     if(this.playerSprite) this.playerSprite.clearTint(); this._respawnBeacon(_ox,_oy,pos.x,pos.y);
     this._banner('✨ 你復活了！','炭火彈炸下去一個人 → 回到場上（1 條命）'); this._refreshScoreTxt();
   }
@@ -3832,7 +3848,7 @@ class GameScene extends Phaser.Scene {
     this.heat=30; this._heatLog={'復活時就有':30}; this.dashState=null; this._burn=0; this._respawnBeacon(_ox,_oy,pos.x,pos.y);
     this.time.delayedCall(400,()=>{ if(this.alive) this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,'復活：熟度從 30% 開始','#ffb070'); });
     const ae=this.activeEffects; ['stun','slowpow','toxic','oilSlick','slip','soySlow','pepperVision'].forEach(k=>{ if(ae[k]!==undefined) ae[k]=0; });
-    this._ghostT=2.0;
+    this._ghostT=BBQ_T.inv;
     this._notice('剩 '+'❤'.repeat(this.lives)+'　2 秒無敵後繼續','#ff8a8a'); this._refreshScoreTxt();
     try{ const g=this.add.graphics().setDepth(27).setPosition(pos.x,pos.y); g.lineStyle(4,0xffffff,1); g.strokeCircle(0,0,40);
       this.tweens.add({targets:g,scaleX:0.2,scaleY:0.2,alpha:0,duration:400,onComplete:()=>{ if(g.scene) g.destroy(); }}); }catch(err){}
@@ -3840,7 +3856,7 @@ class GameScene extends Phaser.Scene {
   _respawnEnemy(e,i){
     const pos=this._pickSafeSpot();
     this.tweens.killTweensOf(e);
-    e.x=pos.x; e.y=pos.y; e.vx=0; e.vy=0; e.heat=30; e.alive=true; e._respawnAt=0; e._ghostT=2.0;
+    e.x=pos.x; e.y=pos.y; e.vx=0; e.vy=0; e.heat=30; e.alive=true; e._respawnAt=0; e._ghostT=BBQ_T.inv;
     e.stunTimer=0; e.charging=false; e._lastHitBy=null; e._burn=0; e._soyBy=null; e._inHot=false;
     e._armorUntil=e._glideUntil=e._spinUntil=e._lockUntil=e._pepSlowUntil=0;
     if(e.activeEffects) Object.keys(e.activeEffects).forEach(k=>e.activeEffects[k]=0);
@@ -3876,10 +3892,10 @@ class GameScene extends Phaser.Scene {
       // 大絕期間（演出 / 持續中 / 結束後 1.5 秒內）的擊落不回大絕能量：不然一發大絕掃掉幾個人 → 馬上又滿 → 滾雪球
       if(who===null){
         const noRef=this._koNoRef=!!(this.ultCinema||this.ultState||this.time.now<(this._ultNoRefT||0));
-        this.heat=Math.max(0,this.heat-30);
+        this.heat=Math.max(0,this.heat-BBQ_T.koCool);
         if(!noRef&&this.ultCharge<this.ultMax){ this.ultCharge=Math.min(this.ultMax,this.ultCharge+1); try{ this.updateUltUI(); }catch(err){} }
-        this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,(tgtBonus?'🎯 +'+(n*_mul)+' 分　':'')+'熟度 -30%'+(noRef?'':'　⚡+1'),'#8fe8ff',tgtBonus);
-      } else { who.heat=Math.max(0,(who.heat||0)-30); if(who.remote&&!(this.time.now<(who._ultNoRefT||0))) who.ultCharge=Math.min(3,(who.ultCharge||0)+1); }
+        this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,(tgtBonus?'🎯 +'+(n*_mul)+' 分　':'')+'熟度 -'+BBQ_T.koCool+'%'+(noRef?'':'　⚡+1'),'#8fe8ff',tgtBonus);
+      } else { who.heat=Math.max(0,(who.heat||0)-BBQ_T.koCool); if(who.remote&&!(this.time.now<(who._ultNoRefT||0))) who.ultCharge=Math.min(3,(who.ultCharge||0)+1); }
     }
     { const bd=who===null?(this._bd=this._bd||{}):(who._bd=who._bd||{}); // 分數明細（結算時列出算式）
       if(ko){ bd.ko=(bd.ko||0)+1; if(this.fx&&this.fx.respawn&&(vh||0)>=70) bd.tgt=(bd.tgt||0)+1; if(_rev) bd.rev=(bd.rev||0)+1; if(_crn) bd.crn=(bd.crn||0)+1; }
@@ -3903,7 +3919,7 @@ class GameScene extends Phaser.Scene {
     return n;
   }
   // ⚡ 最後 10 秒：所有得分 ×2（活到最後的 +3 不加倍）
-  _ptMul(){ return (this.timeLeft<=10&&this.timeLeft>0)?2:1; }
+  _ptMul(){ return (this.timeLeft<=BBQ_T.x2T&&this.timeLeft>0)?2:1; }
   // 👑 皇冠：目前第一名戴（至少 3 分；要「超過」現任才換人，同分不換）。擊落他 +2 → 大家會去打第一名。
   // 鬼魂不戴（打不到）。this._crown = 'P'（自己）/ 敵人物件 / null；連線用快照 cr 傳 id。
   _crownTick(dt){
@@ -3937,7 +3953,7 @@ class GameScene extends Phaser.Scene {
   // 右上角計時：最後 10 秒變金色、寫「分數 ×2」
   _timerShow(tl){
     const t=this.timerTxt; if(!t||!t.scene) return;
-    const x2=tl<=10&&tl>0;
+    const x2=tl<=BBQ_T.x2T&&tl>0;
     t.setText((x2?'⚡×2　':'')+tl+'s').setColor(x2?'#ffd84a':'#ffcc66').setScale(x2?1+0.07*Math.abs(Math.sin(this.time.now*0.008)):1);
   }
   // ══ 快捷表情（數字鍵 1–4）：頭上冒一個對話泡泡 2 秒。id 跟快照一樣：'H' 房主 / pid 真人 / 'a'+i AI ══
@@ -4188,7 +4204,7 @@ class GameScene extends Phaser.Scene {
     this._hitFeel({x:cx,y:cy,dx:mx,dy:my,power:1.8,freeze:95});
     try{ for(let k=0;k<12;k++){ const a=k/12*Math.PI*2, d=this.add.graphics().setDepth(25).setPosition(cx,cy); d.fillStyle(k%2?0xffffff:0xffcc33,1); d.fillCircle(0,0,4);
       this.tweens.add({targets:d,x:cx+Math.cos(a)*60,y:cy+Math.sin(a)*60,alpha:0,duration:320,ease:'Cubic.easeOut',onComplete:()=>{ if(d.scene) d.destroy(); }}); } }catch(err){}
-    const hkP=(this.fx&&this.fx.heatKnock)?(0.55+this.heat/100*2.0):1;
+    const hkP=(this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+this.heat/100*BBQ_T.hkS):1;
     const knockPlayer=(dist,who)=>{ this._charImpact(this.pAnim,-mx,-my,1.2);
       this.tweens.add({targets:this.p,x:this.p.x-mx*dist,y:this.p.y-my*dist,duration:240,ease:'Cubic.easeOut',
         onComplete:()=>{ if(!inGrill(this.p.x,this.p.y)){ if(who){ this._addScore(who,3,null,null,true,this.heat,false,'P'); this.subTxt.setText('對撞輸給 '+who.label+'，被彈出場！'); } else this.subTxt.setText('對撞彈出場！'); this.endGame(false); } }}); };
@@ -4203,7 +4219,7 @@ class GameScene extends Phaser.Scene {
       this._xferHeat(e,null); this._addScore(e,1); this._pHitBy=e; this._pHitT=this.time.now;
       this._notice('⚔ 對撞輸了！對方推力 💪'+Q.toFixed(1)+' 比你大','#ff8a6a');
     } else {           // 平手：兩邊一起彈開，不傳熱
-      knockPlayer(80*hkP,null); knockEnemy(80*((this.fx&&this.fx.heatKnock)?(0.55+(e.heat||0)/100*2.0):1));
+      knockPlayer(80*hkP,null); knockEnemy(80*((this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+(e.heat||0)/100*BBQ_T.hkS):1));
       this._notice('⚔ 勢均力敵！兩邊都被彈開','#ffffff');
     }
   }
@@ -4273,9 +4289,9 @@ class GameScene extends Phaser.Scene {
     if(e._skAt){ const fresh=performance.now()-e._skAt<350; e._skAt=0; // S 技能
       if(fresh&&now>=(e._skReady||0)&&!(e._ultWind>0)){ try{ this._remoteSkill(e,this.enemies.indexOf(e)); }catch(err){ console.error('[remote skill]',err); }
         if((e._lockUntil||0)>now){ _lock(); return; } } }
-    if(inp.push){ inp.push=false; if(e._pushCD<=0&&!(e._ghostT>0)&&!e._inHot){ e._pushCD=1.2; e._dashT=0.22; const l=Math.hypot(e._ldx||1,e._ldy||0)||1; e._ddx=(e._ldx||1)/l; e._ddy=(e._ldy||0)/l; e.pushTimer=0; } }
+    if(inp.push){ inp.push=false; if(e._pushCD<=0&&!(e._ghostT>0)&&!e._inHot){ e._pushCD=BBQ_T.dashCD; e._dashT=0.22; const l=Math.hypot(e._ldx||1,e._ldy||0)||1; e._ddx=(e._ldx||1)/l; e._ddy=(e._ldy||0)/l; e.pushTimer=0; } }
     if(inp.ult){ inp.ult=false; if((e.ultCharge||0)>=3&&!(e._ultWind>0)&&!(e._ghostT>0)&&!e.isGhost) this._aiUltStart(e,0.6); }
-    if(e._dashT>0){ e._dashT-=dt; e.charging=true; e.vx=e._ddx*9; e.vy=e._ddy*9; if(e._dashT<=0){ e.charging=false; e.vx*=0.3; e.vy*=0.3; e._openUntil=this.time.now+700; if(e.pushTimer<=0){ const a=e._aw||(e._aw={}); a.whiff=(a.whiff||0)+1; } } }
+    if(e._dashT>0){ e._dashT-=dt; e.charging=true; e.vx=e._ddx*9; e.vy=e._ddy*9; if(e._dashT<=0){ e.charging=false; e.vx*=0.3; e.vy*=0.3; e._openUntil=this.time.now+BBQ_T.openMs; if(e.pushTimer<=0){ const a=e._aw||(e._aw={}); a.whiff=(a.whiff||0)+1; } } }
     else { e.charging=false; e.pushTimer=Math.max(e.pushTimer,0.5); const k=1-Math.exp(-dt*22); e.vx+=(dx*sp-e.vx)*k; e.vy+=(dy*sp-e.vy)*k; }
   }
   // ══ 連線：遠端真人的 S 技能 + 打擊特效同步（2026-11）══════════════
@@ -4290,7 +4306,7 @@ class GameScene extends Phaser.Scene {
   }
   // att 的技能把 t 撞飛（t 來自 _rTargets）。回傳 false = 被擋掉 / 打不到
   _rHit(att,t,nx,ny,F,dur,ha,pw){
-    const now=this.time.now, kb=h=>(this.fx&&this.fx.heatKnock)?(0.55+(h||0)/100*2.0):Math.min(1.4,1+(h||0)/100*0.6);
+    const now=this.time.now, kb=h=>(this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+(h||0)/100*BBQ_T.hkS):Math.min(1.4,1+(h||0)/100*0.6);
     if(t.p){
       if(!this.alive||this._pOut||this._ghostT>0) return false;
       if(this.activeEffects.foil>0||(this.abilityActive&&this.abilityActive.pushImmune)){ this.showPop('🛡 擋住 '+att.label+' 的技能！'); if(this.activeEffects.foil>0) this._foilClang(this.p.x,this.p.y-10,null); return false; }
@@ -5359,7 +5375,7 @@ class GameScene extends Phaser.Scene {
   _skillHit(e,i,nx,ny,F,dur){
     if(!e.alive||e.isGhost||e._ghostT>0) return false;
     e._lastHitBy='player'; e._lastHitT=this.time.now;
-    const k=(this.fx&&this.fx.heatKnock)?(0.55+(e.heat||0)/100*2.0):Math.min(1.4,1+(e.heat||0)/100*0.6);
+    const k=(this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+(e.heat||0)/100*BBQ_T.hkS):Math.min(1.4,1+(e.heat||0)/100*0.6);
     this._charImpact(e.anim,nx,ny,1.0);
     if(this.netRole==='host'&&this._netEv) this._netEv.push({k:'h',x:Math.round(e.x),y:Math.round(e.y),dx:+nx.toFixed(2),dy:+ny.toFixed(2),p:1,v:e.pid||('a'+i),s:1});
     this.tweens.add({targets:e,x:e.x+nx*F*k,y:e.y+ny*F*k,duration:dur||240,ease:'Cubic.easeOut',onComplete:()=>this.checkEnemyFall(e,i)});
@@ -5512,7 +5528,7 @@ class GameScene extends Phaser.Scene {
           const d=Math.hypot(this.p.x-e.x,this.p.y-e.y);
           if(d<130){const nx=d>0?(e.x-this.p.x)/d:1,ny=d>0?(e.y-this.p.y)/d:0;
             e.heat=Math.min(100,(e.heat||0)+10); e._lastHitBy='player'; e._lastHitT=this.time.now; this._charImpact(e.anim,nx,ny,1.2);
-            const _kb=150*((this.fx&&this.fx.heatKnock)?(0.55+e.heat/100*2.0):1);
+            const _kb=150*((this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+e.heat/100*BBQ_T.hkS):1);
             this.tweens.add({targets:e,x:e.x+nx*_kb,y:e.y+ny*_kb,duration:260,ease:'Cubic.easeOut',onComplete:()=>this.checkEnemyFall(e,i)});}
         });
         if(this.playerSprite) this.tweens.add({targets:this.playerSprite,angle:360,duration:600,ease:'Linear',onComplete:()=>{if(this.playerSprite)this.playerSprite.setAngle(0);}});
@@ -5746,7 +5762,7 @@ class GameScene extends Phaser.Scene {
   }
 
   doPush(){
-    this.pushCD=1.2;
+    this.pushCD=BBQ_T.dashCD;
     if(this.stats) this.stats.pushes++;
     this.playSound('push');
     const ae=this.activeEffects;
@@ -5779,8 +5795,8 @@ class GameScene extends Phaser.Scene {
     const myBst=(this.fx&&this.fx.heatPower)?Math.min(2.0,1+this.heat/100*1.0):1; // 越熟推越大力（開關，預設關）
     const wingBst=this.ultSpeedTimer>0&&this.charData.key==='wing'?1.8:1.0; // 疾風大絕期間推力+80%
     const _pMul=(this.ultState&&this.ultState.pushMul)?this.ultState.pushMul:1;
-    const DIST=Math.round(115*spd)*boost*myBst*_pMul;  // 快→遠
-    const FORCE=Math.round(140*wgt)*boost*myBst*wingBst*_pMul; // 重→強
+    const DIST=Math.round(BBQ_T.dash*spd)*boost*myBst*_pMul;  // 快→遠
+    const FORCE=Math.round(BBQ_T.push*wgt)*boost*myBst*wingBst*_pMul; // 重→強
     this.dashState={active:true,dx:this.lastDir.x,dy:this.lastDir.y,
       dist:0,maxDist:DIST,force:FORCE};
   }
@@ -5859,7 +5875,7 @@ class GameScene extends Phaser.Scene {
       if(this.stats) this.stats.kos++;
       const _got=this._addScore(null,3,null,null,true,e.heat,false,e.label)||3, _x2=this._ptMul()>1?'（⚡×2）':''; e._koByT=this.time.now; e._lastHitBy='player';
       const _lv=this.fx&&this.fx.respawn;
-      this._notice(_lv?'🏆 擊落！+'+_got+' 分'+_x2+'　熟度 -30%'+(this._koNoRef?'　（大絕中不回 ⚡）':'　⚡ 大絕 +1'):'🏆 擊落！+'+_got+' 分'+_x2+'　熟度 -25% 🧊','#8fe8ff');
+      this._notice(_lv?'🏆 擊落！+'+_got+' 分'+_x2+'　熟度 -'+BBQ_T.koCool+'%'+(this._koNoRef?'　（大絕中不回 ⚡）':'　⚡ 大絕 +1'):'🏆 擊落！+'+_got+' 分'+_x2+'　熟度 -25% 🧊','#8fe8ff');
       if(!_lv) this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,'-25%','#8fe8ff');
 
       // ── 正向循環：擊殺 → 多汁排熱 ─────────────────────────
@@ -6259,7 +6275,7 @@ class GameScene extends Phaser.Scene {
     const _sauceStuckMul=this._inSauce?0.25:1.0; // 醬油灘黏住效果
     // 衝刺：短促爆發（起手最快、尾段減速），取代舊的 120px/s 慢速前撲
     const _dProg=(isDash&&this.dashState)?Math.min(1,this.dashState.dist/(this.dashState.maxDist||1)):0;
-    const DASH_V=560*(1-0.6*_dProg);
+    const DASH_V=BBQ_T.dashV*(1-0.6*_dProg);
     const SPD=isDash?DASH_V:this.charData.speed*(this.activeEffects.slowpow>0?0.5:1)*(this._zoneMul||1)*_sauceStuckMul*ultSpd*_ultSpdMul*_goldenSpd*_iceSpd;
     let mx=0, my=0;
     const _ctrlRev=(this.ultState&&this.ultState.reversed)?-1:1;
@@ -6306,7 +6322,7 @@ class GameScene extends Phaser.Scene {
           dHit=true; this.dashState.hit=true;
           const _hk=this.fx&&this.fx.heatKnock; // 越熟飛越遠：拿掉低熟度的減傷，熟度直接決定飛多遠（最多 3 倍）
           const resist=_hk?1.0:((e.heat||0)<50?0.65:1.0);
-          const charBst=_hk?(0.55+(e.heat||0)/100*2.0):Math.min(2.2,1+(e.heat||0)/100*1.2); // 越熟飛越遠：0% 熟只飛 0.55 倍，100% 飛 2.55 倍
+          const charBst=_hk?(BBQ_T.hkB+(e.heat||0)/100*BBQ_T.hkS):Math.min(2.2,1+(e.heat||0)/100*1.2); // 越熟飛越遠：0% 熟只飛 0.55 倍，100% 飛 2.55 倍
           // foil 反彈：AI 有 foil → 任何推擊都反彈玩家，力道 ×0.8
           if(e.activeEffects&&e.activeEffects.foil>0){
             const rx=this.p.x-mx*this.dashState.force*resist*charBst*0.8, ry=this.p.y-my*this.dashState.force*resist*charBst*0.8;
@@ -6449,17 +6465,17 @@ class GameScene extends Phaser.Scene {
     const fireImmune=ae.foil>0||glideOn||(this.ultState&&this.ultState.type==='tofu');
     const heatCap=(this.ultState&&this.ultState.heatMax)?this.ultState.heatMax:(shieldOn?130:100);
     if(this.onFire(this.p.x,this.p.y)){
-      if(!fireImmune){ this._hAdd('站在火焰圈裡',26*mult*(this.charData.fireMult||1.0)*dt,heatCap); } // 火更燙：15→26
+      if(!fireImmune){ this._hAdd('站在火焰圈裡',BBQ_T.fire*mult*(this.charData.fireMult||1.0)*dt,heatCap); } // 火更燙：15→26
       this.sizzleTimer-=dt;
       if(this.sizzleTimer<=0&&!fireImmune){this.playSound('sizzle');this.sizzleTimer=0.6;}
-    } else this._hAdd('待著會熟（每秒 +'+(this.fx.passiveHeat?0.7:0.2)+'%）',(this.fx.passiveHeat?0.7:0.2)*dt,heatCap,true); // 待著會熟：一局 60 秒約 +42%
+    } else this._hAdd('待著會熟（每秒 +'+(this.fx.passiveHeat?BBQ_T.passive:0.2)+'%）',(this.fx.passiveHeat?BBQ_T.passive:0.2)*dt,heatCap,true); // 待著會熟：一局 60 秒約 +42%
     if(this.heatMode==='ring'&&!fireImmune){ const _rh=this._ringHeat(this.p.x,this.p.y); if(_rh>0) this._hAdd(_rh>=6?'待在中心高溫區':'待在中圈（微熱）',_rh*mult*dt,heatCap); }
     if(this.heatMode==='crowd'&&!fireImmune){ const _ch=this._crowdHeat(this.p.x,this.p.y); if(_ch>0) this._hAdd('站在熱區裡（人擠出來的）',_ch*mult*dt,heatCap); }
     if(ae.toxic>0) this._hAdd('焦糖中毒',18*dt,heatCap);
     { const _mv=Math.hypot(this.p.x-(this._stX??this.p.x),this.p.y-(this._stY??this.p.y))/(dt||0.016); this._stX=this.p.x; this._stY=this.p.y;
       const _key=this.keys.left.isDown||this.keys.right.isDown||this.keys.up.isDown||this.keys.down.isDown||GKEYS['ArrowLeft']||GKEYS['ArrowRight']||GKEYS['ArrowUp']||GKEYS['ArrowDown'];
       this._stillT=((_mv-(this._windMv||0))>25||_key)?0:(this._stillT||0)+dt; } // 被風吹著走不算有在動 // 以前只看自己的速度：被推飛、撐住傾斜、被定住都會算成「站著不動」
-    if(this.fx.stillBurn&&this._stillT>1.5&&!fireImmune){ this._hAdd('站著不動被烤焦',Math.max(0,this.heat-_hB0)*0.5+1.2*dt,heatCap); } // 站著不動：熟度上升 ×1.5
+    if(this.fx.stillBurn&&this._stillT>BBQ_T.stillT&&!fireImmune){ this._hAdd('站著不動被烤焦',Math.max(0,this.heat-_hB0)*0.5+1.2*dt,heatCap); } // 站著不動：熟度上升 ×1.5
     if(this.heat>=heatCap){this.subTxt.setText('被烤熟了！');this.endGame(false);return;}
 
     // ── 正向循環：黃金熟度區（50-80%） ─────────────────────────
@@ -6749,7 +6765,7 @@ class GameScene extends Phaser.Scene {
       else if(e.charging){
         e.chargeTime-=dt;
         e.vx=e.chDx*4.5; e.vy=e.chDy*4.5;
-        if(e.chargeTime<=0){e.charging=false; e.vx*=0.25; e.vy*=0.25; e._openUntil=this.time.now+700;}
+        if(e.chargeTime<=0){e.charging=false; e.vx*=0.25; e.vy*=0.25; e._openUntil=this.time.now+BBQ_T.openMs;}
       } else if(edist>52&&!onOil&&!e.remote){
         let gx=tgt.x, gy=tgt.y;
         if(tac==='pack'&&edist>90){ // 圍剿：從「中心那一側」分散包抄，推的方向是往外
@@ -6789,7 +6805,7 @@ class GameScene extends Phaser.Scene {
           e.pushTimer=pushCd+Math.random()*2;
           const pnx=(pTgt.x-e.x)/pd, pny=(pTgt.y-e.y)/pd;
           const _eGarlicBst=(e.activeEffects&&e.activeEffects.garlic>0)?2.0:1.0;
-          const pForce=(e.remote?140*(e.weight||1):95)*((this.fx&&this.fx.heatPower)?Math.min(2.0,1+e.heat/100*1.5):1)*_eGarlicBst; // 真人推力跟玩家一樣看重量 // 越熟推越大力（開關，跟玩家一致）、大蒜加成
+          const pForce=(e.remote?BBQ_T.push*(e.weight||1):BBQ_T.aiPush)*((this.fx&&this.fx.heatPower)?Math.min(2.0,1+e.heat/100*1.5):1)*_eGarlicBst; // 真人推力跟玩家一樣看重量 // 越熟推越大力（開關，跟玩家一致）、大蒜加成
           if(pTgt.isPlayer){
               // foil 反彈：玩家有 foil → 任何 AI 推擊都反彈，AI 被彈回
               if(this.activeEffects.foil>0){
@@ -6809,8 +6825,8 @@ class GameScene extends Phaser.Scene {
               }
             } else {
             const _kRes=(this.ultState&&this.ultState.knockRes)?this.ultState.knockRes:1;
-            const _juicyRes=(this.activeEffects.juicy>0?0.5:1.0)*((this._openUntil||0)>this.time.now?1.35:1); // 多汁狀態：被推距離減半；撲空破綻 ×1.35
-            const cBst=(this.fx&&this.fx.heatKnock)?(0.55+this.heat/100*2.0):Math.min(1.5,1+this.heat/100*0.8);
+            const _juicyRes=(this.activeEffects.juicy>0?0.5:1.0)*((this._openUntil||0)>this.time.now?BBQ_T.openMul:1); // 多汁狀態：被推距離減半；撲空破綻 ×1.35
+            const cBst=(this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+this.heat/100*BBQ_T.hkS):Math.min(1.5,1+this.heat/100*0.8);
             // AI 有胡椒推玩家 → 散出胡椒（玩家視野受限）
             if(e.activeEffects&&e.activeEffects.pepBoost>0) this._scatterPepper(this.p.x,this.p.y,true,null,e);
             this.tweens.add({targets:this.p,
@@ -6828,7 +6844,7 @@ class GameScene extends Phaser.Scene {
             }
           } else {
             const eRef=pTgt.ref, eIdx=pTgt.idx;
-            const cBst=(this.fx&&this.fx.heatKnock)?(0.55+(eRef.heat||0)/100*2.0):Math.min(1.5,1+(eRef.heat||0)/100*0.8);
+            const cBst=(this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+(eRef.heat||0)/100*BBQ_T.hkS):Math.min(1.5,1+(eRef.heat||0)/100*0.8);
             // AI 互推：碰撞點也噴油
             this._spawnCollisionOil((e.x+eRef.x)/2,(e.y+eRef.y)/2);
             this._hitFeel({x:(e.x+eRef.x)/2,y:(e.y+eRef.y)/2,dx:pnx,dy:pny,power:0.5,anim:eRef.anim,freeze:0,shake:false}); this._charBump(e.anim,pnx,pny);
@@ -6886,10 +6902,10 @@ class GameScene extends Phaser.Scene {
       const _eFoil=e.activeEffects&&e.activeEffects.foil>0, _eHB=e.heat||0;
       if(this.heatMode==='ring'&&!_eFoil){ const _erh=this._ringHeat(e.x,e.y); if(_erh>0) e.heat=Math.min(100,(e.heat||0)+_erh*dt); }
       if(this.heatMode==='crowd'&&!_eFoil){ const _ech=this._crowdHeat(e.x,e.y); if(_ech>0) e.heat=Math.min(100,(e.heat||0)+_ech*dt); }
-      if(!_eFoil&&this.onFire(e.x,e.y)){ if(!((e._glideUntil||0)>this.time.now)) e.heat=Math.min(100,e.heat+24*dt); } // 遠端雞翅滑翔中：不怕火
+      if(!_eFoil&&this.onFire(e.x,e.y)){ if(!((e._glideUntil||0)>this.time.now)) e.heat=Math.min(100,e.heat+BBQ_T.fire*24/26*dt); } // 遠端雞翅滑翔中：不怕火
       else if(!_eFoil)                   e.heat=Math.min(100,e.heat+(this.fx.passiveHeat?0.7:0.8)*dt);
       e._stillT=Math.hypot(e.vx,e.vy)<0.4?(e._stillT||0)+dt:0;
-      if(this.fx.stillBurn&&e._stillT>1.5&&!_eFoil) e.heat=Math.min(100,e.heat+Math.max(0,e.heat-_eHB)*0.5+1.2*dt);
+      if(this.fx.stillBurn&&e._stillT>BBQ_T.stillT&&!_eFoil) e.heat=Math.min(100,e.heat+Math.max(0,e.heat-_eHB)*0.5+1.2*dt);
       if((e._armorUntil||0)>this.time.now&&e.heat>_eHB) e.heat=_eHB+(e.heat-_eHB)*0.5; // 遠端牛小排護甲：熟度累積減半
       if(e.heat>=100){
         e.alive=false;
@@ -6957,7 +6973,7 @@ class GameScene extends Phaser.Scene {
     if(this.enemyCC.slow>0)this.enemyCC.slow=Math.max(0,this.enemyCC.slow-dt);
     this.ultOrbTimer-=dt;
     const _orbCap=this.fx.ultOrb?2:99, _orbLive=this.ultOrbs.length;
-    if(this.ultOrbTimer<=0&&(this.ultCharge<this.ultMax||this.enemies.some(e=>e.alive&&!e.isGhost&&(e.ultCharge||0)<3))&&_orbLive<_orbCap){this.spawnUltOrb();this.ultOrbTimer=this.fx.ultOrb?7:5+Math.random()*3;} // 能量球：每 7 秒一顆（放慢節奏）
+    if(this.ultOrbTimer<=0&&(this.ultCharge<this.ultMax||this.enemies.some(e=>e.alive&&!e.isGhost&&(e.ultCharge||0)<3))&&_orbLive<_orbCap){this.spawnUltOrb();this.ultOrbTimer=this.fx.ultOrb?BBQ_T.orbGap:5+Math.random()*3;} // 能量球：每 7 秒一顆（放慢節奏）
     this.updateUltOrbs(dt);
     this._aiUltTick(dt);
     if(!this.centerOrb&&!this.fx.ultOrb){this.centerOrbTimer-=dt;if(this.centerOrbTimer<=0){this.spawnCenterOrb();this.centerOrbTimer=45;}}
@@ -6984,7 +7000,7 @@ class GameScene extends Phaser.Scene {
       this.spawnItem();
       const _ir=this.itemRate??1;
       // 0=少(10-16s) 1=正常(5-9s) 2=多(1-2s)
-      this.itemTimer=_ir===0?(10+Math.random()*6):_ir===2?(1+Math.random()):(4+Math.random()*3);
+      this.itemTimer=(_ir===0?(10+Math.random()*6):_ir===2?(1+Math.random()):(4+Math.random()*3))*BBQ_T.itemGap;
     }
     this.evtTimer-=dt;
     if(this.evtTimer<=0){this.spawnRandEvent(this._dirRand);this._dirRand=null;this.evtTimer=1e9;}
@@ -8100,7 +8116,7 @@ class GameScene extends Phaser.Scene {
       const nx=(e.x-px)/(d||1), ny=(e.y-py)/(d||1), k=1-d/R;
       e.heat=Math.min(100,(e.heat||0)+20);
       e._lastHitBy='player'; e._lastHitT=this.time.now;
-      const kb=(80+140*k)*(this.fx&&this.fx.heatKnock?(0.55+(e.heat||0)/100*2.0):1);
+      const kb=(80+140*k)*(this.fx&&this.fx.heatKnock?(BBQ_T.hkB+(e.heat||0)/100*BBQ_T.hkS):1);
       this._charImpact(e.anim,nx,ny,1.3); if(e.anim) e.anim.flash=0.12;
       this.tweens.add({targets:e,x:e.x+nx*kb,y:e.y+ny*kb,duration:320,ease:'Cubic.easeOut',onComplete:()=>this.checkEnemyFall(e,i)});
     });
@@ -8897,7 +8913,7 @@ class GameScene extends Phaser.Scene {
   _aiUltBoom(e){
     if(!e.alive) return;
     e._ultNoRefT=this.time.now+1500; // 遠端真人：這發大絕炸下去的擊落不回能量
-    const R=170, now=this.time.now, kb=h=>(this.fx&&this.fx.heatKnock)?(0.55+(h||0)/100*2.0):Math.min(1.5,1+(h||0)/100*0.8);
+    const R=170, now=this.time.now, kb=h=>(this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+(h||0)/100*BBQ_T.hkS):Math.min(1.5,1+(h||0)/100*0.8);
     let hitMe=false;
     // 玩家
     const pd=Math.hypot(this.p.x-e.x,this.p.y-e.y);
@@ -8959,14 +8975,14 @@ class GameScene extends Phaser.Scene {
     if(show) this._hwTxt.setText('🔥 +'+Math.round(this._hwRate)+'%/秒　'+this._lastHeatSrc).setPosition(this.p.x,this.p.y+(this.fx&&this.fx.respawn?50:38));
   }
   // 大絕的「易飛」加成：被豆腐凍脆 ×2.5、在培根煙 / 香菇霧 / 辣椒裡 ×1.6
-  _ultKnockMul(e){ const now=this.time.now; let m=1; if((e._brittleT||0)>now) m*=2.5; if((e._smokeT||0)>now) m*=1.6; if((e._openUntil||0)>now) m*=1.35; return m; }
+  _ultKnockMul(e){ const now=this.time.now; let m=1; if((e._brittleT||0)>now) m*=2.5; if((e._smokeT||0)>now) m*=1.6; if((e._openUntil||0)>now) m*=BBQ_T.openMul; return m; }
   // 撞中算分：要把人往外撞（推的方向跟「中心→他」同向）才 +0.5；往中間撞不算（模擬：亂衝不再比挑時機好）
   _outHit(x,y,dx,dy){ const cx=G.x+G.w/2, cy=G.y+G.h/2, od=Math.hypot(x-cx,y-cy)||1, dt=(dx*(x-cx)+dy*(y-cy))/od;
     if(_gCore>0&&od<_gCore+170&&dt<-0.2) return true; // 中間燒穿：往洞裡推也算
     return od<40||dt>0.2; }
   // 衝刺撲空：冷卻多 0.5 秒、0.7 秒破綻（被撞飛 1.35 倍，附近 AI 會趁機衝過來）。亂衝不再比挑時機划算
   _dashWhiff(){
-    const now=this.time.now; this.pushCD+=0.5; this._openUntil=now+700; { const a=this._aw||(this._aw={}); a.whiff=(a.whiff||0)+1; }
+    const now=this.time.now; this.pushCD+=BBQ_T.whiffCD; this._openUntil=now+BBQ_T.openMs; { const a=this._aw||(this._aw={}); a.whiff=(a.whiff||0)+1; }
     this._floatTxt(this.p.x,this.p.y-this._ovTop()-30,'💨 撲空','#fff066');
     this._tip('whiff',this.p.x,this.p.y,'💨 撲空','衝刺沒撞到人：要多等一下才能再衝，而且 0.7 秒內被撞會飛更遠（黃圈）。看準了再衝！');
     const diff=this.aiDiff??1;
@@ -9233,7 +9249,7 @@ class GameScene extends Phaser.Scene {
   }
   _dirTick(dt){
     if(this._dirBusy()){ this._dirGap=true; return; }
-    if(this._dirGap){ this._dirGap=false; this._dirT=Math.max(this._dirT,this.timeLeft<=20?4+Math.random()*2:6+Math.random()*3); }
+    if(this._dirGap){ this._dirGap=false; this._dirT=Math.max(this._dirT,(this.timeLeft<=20?4+Math.random()*2:6+Math.random()*3)*BBQ_T.evGap); }
     this._dirT-=dt; if(this._dirT>0) return;
     const fx=this.fx, lv=this.levelData||{}, pool=[];
     const add=(k,w,on)=>{ if(on&&k!==this._dirLast) pool.push([k,w]); };
@@ -10095,6 +10111,130 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
   }
   setInterval(tick,100);
   window._bbqTouch={key:key,tick:tick,held:held,zoom:Z,sa:SA}; // 測試用
+})();
+</script>
+<script>
+// ══ 調數值面板：網址加 ?tune=1 才出現（沒加 → 這段什麼都不做，數值就是 BBQ_T_DEF，也不讀存檔）══
+// 拉了馬上改 BBQ_T / CHARS / BBQ_SKILL_CD；改過的存在 localStorage bbq_tune。「複製設定」→ 貼給 Claude 就能寫成正式數值。
+(function(){
+  let on=false; try{ on=/[?&]tune=1(&|$)/.test(location.search); }catch(_){}
+  if(!on) return;
+  // [key, 名稱, 最小, 最大, 一格, 說明, 1 = 下一局才生效]；只有一個字串 = 分組標題
+  const K=[
+    ['💥 衝撞'],
+    ['push','推力',60,260,5,'撞飛距離 = 推力 × 角色重量'],
+    ['aiPush','AI 的推力',40,200,5,'AI 撞人飛多遠（AI 不看重量）'],
+    ['dash','衝刺距離',60,220,5,'× 角色速度 ÷ 155'],
+    ['dashV','衝刺速度',300,900,20,'px / 秒'],
+    ['dashCD','衝刺冷卻',0.4,3,0.1,'秒'],
+    ['whiffCD','撲空多罰',0,2,0.1,'沒撞到人 → 冷卻多幾秒'],
+    ['openMs','撲空破綻',0,2000,50,'毫秒（黃圈；這時被撞飛更遠）'],
+    ['openMul','破綻被撞倍率',1,2.5,0.05,'×'],
+    ['hkB','生的人飛多遠',0.2,1.5,0.05,'熟度 0% 被撞的倍率'],
+    ['hkS','越熟飛越遠',0,4,0.1,'熟度 100% 再加這麼多倍'],
+    ['🔥 熟度'],
+    ['fire','火焰圈',5,60,1,'每秒 +%'],
+    ['xfer','撞人傳熱',0,30,1,'對方 +%，自己減一半'],
+    ['passive','待著會熟',0,3,0.1,'每秒 +%'],
+    ['stillT','站多久會焦',0.5,5,0.1,'秒'],
+    ['koCool','擊落降溫',0,60,5,'擊落一個人，自己 -%'],
+    ['⏱ 節奏'],
+    ['timeMul','一局長度',0.5,2,0.05,'× 地圖秒數（第 1 張 60 秒）',1],
+    ['lives','幾條命',1,6,1,'',1],
+    ['inv','復活無敵',0,5,0.5,'秒'],
+    ['orbGap','能量球間隔',2,20,0.5,'秒一顆'],
+    ['itemGap','道具間隔',0.3,3,0.1,'× 倍（越小越多）'],
+    ['evGap','事件間隔',0.3,3,0.1,'× 倍（破洞、翻面、叉子…）'],
+    ['x2T','最後幾秒 ×2',0,30,1,'0 = 不加倍'],
+  ];
+  const CK=[['speed','速度',60,200,5],['weight','重量',0.5,2,0.05],['heatMult','易熟',0.5,1.6,0.05],['cd','S 冷卻',2,12,0.5]];
+  const cget=(c,f)=>f==='cd'?BBQ_SKILL_CD[c.key]:c[f], cset=(c,f,v)=>{ if(f==='cd') BBQ_SKILL_CD[c.key]=v; else c[f]=v; };
+  const CDEF={}; CHARS.forEach(c=>{ CDEF[c.key]={}; CK.forEach(k=>CDEF[c.key][k[0]]=cget(c,k[0])); });
+  const fmt=v=>String(+(+v).toFixed(3));
+  // 讀存檔（只認得的 key、只收數字）
+  try{ const sv=JSON.parse(localStorage.getItem('bbq_tune')||'{}');
+    Object.keys(sv.t||{}).forEach(k=>{ if(k in BBQ_T_DEF&&isFinite(sv.t[k])) BBQ_T[k]=+sv.t[k]; });
+    CHARS.forEach(c=>{ const o=(sv.c||{})[c.key]; if(o) CK.forEach(k=>{ if(isFinite(o[k[0]])) cset(c,k[0],+o[k[0]]); }); });
+  }catch(_){}
+  const changes=()=>{ const t={}, c={}, lines=[];
+    K.forEach(k=>{ if(k.length>1&&BBQ_T[k[0]]!==BBQ_T_DEF[k[0]]){ t[k[0]]=BBQ_T[k[0]]; lines.push(k[1]+'（'+k[0]+'）：'+fmt(BBQ_T_DEF[k[0]])+' → '+fmt(BBQ_T[k[0]])); } });
+    CHARS.forEach(ch=>CK.forEach(k=>{ const v=cget(ch,k[0]); if(v!==CDEF[ch.key][k[0]]){ (c[ch.key]=c[ch.key]||{})[k[0]]=v; lines.push(ch.name+' '+k[1]+'：'+fmt(CDEF[ch.key][k[0]])+' → '+fmt(v)); } }));
+    return {t,c,lines}; };
+  const save=()=>{ const ch=changes(); try{ if(ch.lines.length) localStorage.setItem('bbq_tune',JSON.stringify({t:ch.t,c:ch.c})); else localStorage.removeItem('bbq_tune'); }catch(_){}
+    cnt.textContent=ch.lines.length?'改了 '+ch.lines.length+' 項':'都是預設值'; cnt.classList.toggle('chg',ch.lines.length>0); tab.classList.toggle('chg',ch.lines.length>0); };
+
+  const st=document.createElement('style'); st.textContent=`
+#tune-tab{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:10060;writing-mode:vertical-rl;background:#fff4d6;color:#3a1406;border:3px solid #3a1406;border-right:0;border-radius:12px 0 0 12px;padding:12px 6px;font:700 15px 'Huninn','Noto Sans TC',sans-serif;cursor:pointer;letter-spacing:.2em;box-shadow:-3px 3px 0 rgba(0,0,0,.35)}
+#tune-tab.chg{background:#ffd23f}
+#tune{position:fixed;right:0;top:0;bottom:0;width:340px;max-width:94%;z-index:10061;background:#fff4d6;color:#3a1406;border-left:4px solid #3a1406;font:14px/1.35 'Huninn','Noto Sans TC',sans-serif;display:none;flex-direction:column;box-shadow:-10px 0 26px rgba(0,0,0,.5);user-select:none}
+#tune.on{display:flex}
+#tune .tn-h{display:flex;align-items:center;gap:6px;padding:9px 10px;background:#3a1406;color:#fff4d6}
+#tune .tn-h b{font-size:16px;flex:1}
+#tune .tn-cnt{font-size:12px;opacity:.8} #tune .tn-cnt.chg{color:#ffd23f;opacity:1}
+#tune button{font:700 13px 'Huninn','Noto Sans TC',sans-serif;color:#3a1406;background:#ffd23f;border:2px solid #3a1406;border-radius:8px;padding:5px 9px;cursor:pointer}
+#tune button:hover{filter:brightness(1.07)} #tune button.pl{background:#fff4d6}
+#tune .tn-bar{display:flex;gap:6px;padding:8px 10px;border-bottom:2px dashed rgba(58,20,6,.35)}
+#tune .tn-tip{padding:7px 10px;font-size:12px;color:#6b4526;border-bottom:2px dashed rgba(58,20,6,.35)}
+#tune .tn-body{flex:1;overflow-y:auto;padding:4px 10px 16px}
+#tune h4{margin:12px 0 4px;font-size:14px;border-bottom:3px solid #3a1406;padding-bottom:2px}
+#tune .tn-row{display:grid;grid-template-columns:1fr 54px 26px;align-items:center;column-gap:6px;padding:4px 0 5px;border-bottom:1px solid rgba(58,20,6,.14)}
+#tune .tn-l{grid-column:1/4;display:flex;align-items:baseline;gap:6px}
+#tune .tn-l b{font-size:14px} #tune .tn-l span{font-size:11.5px;color:#7a5633;flex:1}
+#tune .tn-l i{font-style:normal;font-size:11px;background:#3a1406;color:#fff4d6;border-radius:6px;padding:0 5px}
+#tune input[type=range]{width:100%;accent-color:#c2380a;margin:2px 0}
+#tune output{text-align:right;font:700 14px 'Bungee','Huninn',sans-serif}
+#tune .tn-row .tn-r{visibility:hidden;padding:0;width:24px;height:22px;font-size:13px;background:#fff4d6}
+#tune .tn-row.chg output{color:#c2380a} #tune .tn-row.chg .tn-r{visibility:visible}
+#tune .tn-row.chg .tn-l b::after{content:'（原 ' attr(data-def) '）';font-weight:400;font-size:11.5px;color:#c2380a}
+#tune table{border-collapse:collapse;width:100%;margin-top:4px} #tune th{font-size:12px;font-weight:700;text-align:center;padding:2px 0}
+#tune td{padding:2px 1px;font-size:13px;white-space:nowrap} #tune td input{width:52px;font:13px 'Huninn',sans-serif;color:#3a1406;background:#fffaf0;border:2px solid rgba(58,20,6,.4);border-radius:6px;padding:2px 3px;text-align:right}
+#tune td input.chg{background:#ffd23f;border-color:#c2380a;font-weight:700}
+#tune textarea{width:100%;box-sizing:border-box;height:92px;margin-top:8px;font:12px/1.4 monospace;color:#3a1406;background:#fffaf0;border:2px solid #3a1406;border-radius:8px;padding:6px;display:none;user-select:text}
+`; document.head.appendChild(st);
+
+  const el=(tag,cls,txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
+  const tab=el('div','', '🔧 調數值'); tab.id='tune-tab';
+  const box=el('div'); box.id='tune';
+  const head=el('div','tn-h'); head.appendChild(el('b','','🔧 調數值')); const cnt=el('span','tn-cnt',''); head.appendChild(cnt);
+  const bClose=el('button','pl','✕'); head.appendChild(bClose); box.appendChild(head);
+  const bar=el('div','tn-bar'); const bCopy=el('button','','📋 複製設定'), bReset=el('button','pl','↺ 全部還原'); bar.appendChild(bCopy); bar.appendChild(bReset); box.appendChild(bar);
+  box.appendChild(el('div','tn-tip','拉了馬上生效；標「下一局」的要重開一局（遊戲中按 R）。連線時以房主的數值為準。這個面板只有網址加 ?tune=1 才有，其他人玩到的還是原本的數值。'));
+  const body=el('div','tn-body'); box.appendChild(body);
+  const rows={}, cells=[];
+  K.forEach(k=>{
+    if(k.length===1){ body.appendChild(el('h4','',k[0])); return; }
+    const key=k[0], row=el('div','tn-row'), l=el('div','tn-l'), nm=el('b','',k[1]); nm.setAttribute('data-def',fmt(BBQ_T_DEF[key]));
+    l.appendChild(nm); l.appendChild(el('span','',k[5]||'')); if(k[6]) l.appendChild(el('i','','下一局'));
+    const rg=el('input'); rg.type='range'; rg.min=k[2]; rg.max=k[3]; rg.step=k[4]; rg.value=BBQ_T[key];
+    const out=el('output','',fmt(BBQ_T[key])), rs=el('button','tn-r','↺'); rs.title='還原成 '+fmt(BBQ_T_DEF[key]);
+    const show=()=>{ out.textContent=fmt(BBQ_T[key]); rg.value=BBQ_T[key]; row.classList.toggle('chg',BBQ_T[key]!==BBQ_T_DEF[key]); };
+    rg.addEventListener('input',()=>{ BBQ_T[key]=+rg.value; show(); save(); });
+    rg.addEventListener('change',()=>rg.blur()); // 放開就還給遊戲：不然方向鍵會去動滑桿
+    rs.addEventListener('click',()=>{ BBQ_T[key]=BBQ_T_DEF[key]; show(); save(); });
+    row.appendChild(l); row.appendChild(rg); row.appendChild(out); row.appendChild(rs); body.appendChild(row); rows[key]=show; show();
+  });
+  body.appendChild(el('h4','','🍖 角色（下一局生效）'));
+  { const tb=el('table'), hr=el('tr'); hr.appendChild(el('th','','')); CK.forEach(k=>hr.appendChild(el('th','',k[1]))); tb.appendChild(hr);
+    CHARS.forEach(c=>{ const tr=el('tr'); tr.appendChild(el('td','',c.name));
+      CK.forEach(k=>{ const td=el('td'), ip=el('input'); ip.type='number'; ip.min=k[2]; ip.max=k[3]; ip.step=k[4];
+        const show=()=>{ ip.value=fmt(cget(c,k[0])); ip.classList.toggle('chg',cget(c,k[0])!==CDEF[c.key][k[0]]); };
+        ip.addEventListener('change',()=>{ let v=parseFloat(ip.value); if(!isFinite(v)) v=CDEF[c.key][k[0]]; v=Math.min(k[3],Math.max(k[2],v)); cset(c,k[0],v); show(); save(); });
+        ip.title='原本 '+fmt(CDEF[c.key][k[0]]); cells.push(()=>{ cset(c,k[0],CDEF[c.key][k[0]]); show(); }); show(); td.appendChild(ip); tr.appendChild(td); });
+      tb.appendChild(tr); });
+    body.appendChild(tb);
+    body.appendChild(el('div','tn-tip','速度 = 走路 px/秒（也決定衝刺距離）；重量 = 把別人推多遠；易熟 = 越大熟越快；S 冷卻 = 秒。')); }
+  const ta=el('textarea'); ta.readOnly=true; body.appendChild(ta);
+  const text=()=>{ const ch=changes(); return '【烤肉求生 調數值】\n'+(ch.lines.length?ch.lines.join('\n'):'（都還是預設值）'); };
+  bCopy.addEventListener('click',()=>{ const t=text(); ta.value=t; ta.style.display='block';
+    const ok=()=>{ bCopy.textContent='✅ 已複製'; setTimeout(()=>{ bCopy.textContent='📋 複製設定'; },1400); };
+    try{ navigator.clipboard.writeText(t).then(ok,()=>{ ta.select(); try{ document.execCommand('copy'); ok(); }catch(_){} }); }catch(_){ ta.select(); try{ document.execCommand('copy'); ok(); }catch(e){} } });
+  bReset.addEventListener('click',()=>{ Object.assign(BBQ_T,BBQ_T_DEF); Object.keys(rows).forEach(k=>rows[k]()); cells.forEach(f=>f()); ta.style.display='none'; save(); });
+  const open=v=>{ box.classList.toggle('on',v); tab.style.display=v?'none':''; };
+  tab.addEventListener('click',()=>open(true)); bClose.addEventListener('click',()=>open(false));
+  // 在面板裡打字 / 按鍵不要傳到遊戲（數字鍵是表情、A / S / D 是招式）
+  ['keydown','keyup','keypress'].forEach(ev=>box.addEventListener(ev,e=>e.stopPropagation()));
+  document.body.appendChild(tab); document.body.appendChild(box); save();
+  window._bbqTune={open:open,changes:changes,text:text,rows:rows}; // 測試用
 })();
 </script>
 </body>

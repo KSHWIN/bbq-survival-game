@@ -97,6 +97,13 @@
 - **port 3000 可能被別的專案佔用**（例如 Remotion studio）：先看那個 port 是誰的，不是 `server.js` 就**不要關**，改用 `PORT=3111 node server.js`，測試檔用 `sed 's#localhost:3000#localhost:3111#g'` 做一份（`mptest_3111.js`、`mpskill_3111.js`、`rejointest_3222.js`）。
 - 省 token：少截圖（只截局部）、測試只印結果。
 
+## 調數值面板 + 固定種子（2026-11-30）
+- **`BBQ_T`**（全域，在 `var _gPad` 前面；預設值 `BBQ_T_DEF` = 以前寫死的數字）：最影響手感的 22 個數字都從這裡讀 —— 衝撞 `push` 140 / `aiPush` 95 / `dash` 115 / `dashV` 560 / `dashCD` 1.2 / `whiffCD` 0.5 / `openMs` 700 / `openMul` 1.35 / `hkB` 0.55 + `hkS` 2.0（越熟飛越遠）；熟度 `fire` 26 / `xfer` 10 / `passive` 0.7 / `stillT` 1.5 / `koCool` 30；節奏 `timeMul` 1 / `lives` 3 / `inv` 2 / `orbGap` 7 / `itemGap` 1 / `evGap` 1 / `x2T` 10（0 = 不加倍）。**要改正式數值就改 `BBQ_T_DEF`**。計分（+0.5 / +3 / +2…）沒有放進去（跟一堆說明文字、結算算式綁在一起）。
+- **面板**：網址加 `?tune=1` 才有（最後一個 `<script>`；沒加 → 直接 return，不讀存檔、其他人玩到的還是原本數值）。右邊「🔧 調數值」標籤 → 抽屜：滑桿（拉了馬上生效；`timeMul` / `lives` 標「下一局」）+ 角色表（速度 / 重量 / 易熟 `heatMult` / S 冷卻 → 直接改 `CHARS` 和 `BBQ_SKILL_CD`，下一局生效）。改過的存 `localStorage bbq_tune`（`{t:{},c:{}}`），「📋 複製設定」產生「名稱（key）：舊 → 新」文字（貼給 Claude 就能寫成正式數值），「↺ 全部還原」。面板裡的按鍵 `stopPropagation`（不會觸發表情 / 招式）。連線時以房主的數值為準。測試鉤子 `window._bbqTune`。
+- **固定種子**：`bbqSeed(n)` 把 `Math.random` 換成 mulberry32（`bbqSeed(null)` 還原；網址 `?seed=N` 也行；遊戲裡的亂數全部走 `Math.random`）。模擬器 `sim_seed.js`（`tune/mk_simseed.py` 從 `sim_item.js` 產生）：`SEED=1000` → 第 k 局用種子 1000+k（每個角色 / 打法都用同一組種子），VARS 可以帶 `"t":{...}` 覆蓋 `BBQ_T`，結果有 `seed` / `hash`。**同一個種子重跑 = 一模一樣的一局**（16 局驗過）→ 用途：重現怪事、確認「只是整理程式」的改動沒有改到行為（改前改後 hash 要一樣）。注意：只要數值有改，同種子的局很快就會走岔（蝴蝶效應），所以比數值好壞還是要看很多局的平均。
+- 測試 `tunetest.js`（沒加參數時完全不動、面板操作、存檔、數值真的有作用、種子）、截圖 `tuneshot.js`；補丁 `tune/p1.py`（換常數）、`tune/p2.py`（面板）。改之前的檔案備份 `tune/index_before.html`。
+- 之後做新遊戲用的範本：`D:\Claude code project\Claude-Code-Game-Studios\`（只是下載放著，沒有裝進這個專案；裡面的 hook / 腳本沒跑過）。
+
 ## 遊戲啟動 / 關閉邏輯
 - `gameInstance` 是全域變數，管理單一 Phaser 實例
 - `createGame()` 在建新實例之前會先 destroy 舊的
