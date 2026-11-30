@@ -3873,11 +3873,13 @@ class GameScene extends Phaser.Scene {
     if(!ko&&!raw&&n===1&&this.fx&&this.fx.respawn) n=0.5; // 三條命：撞到人 +0.5（亂撞不會比挑時機好）
     if(ko&&this.fx&&this.fx.respawn){ // 擊落獎勵：🎯 快熟的人 +2、自己熟度 -30%、大絕 +1
       const tgtBonus=(vh||0)>=70; if(tgtBonus) n+=2;
+      // 大絕期間（演出 / 持續中 / 結束後 1.5 秒內）的擊落不回大絕能量：不然一發大絕掃掉幾個人 → 馬上又滿 → 滾雪球
       if(who===null){
+        const noRef=this._koNoRef=!!(this.ultCinema||this.ultState||this.time.now<(this._ultNoRefT||0));
         this.heat=Math.max(0,this.heat-30);
-        if(this.ultCharge<this.ultMax){ this.ultCharge=Math.min(this.ultMax,this.ultCharge+1); try{ this.updateUltUI(); }catch(err){} }
-        this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,(tgtBonus?'🎯 +'+(n*_mul)+' 分　':'')+'熟度 -30%　⚡+1','#8fe8ff',tgtBonus);
-      } else { who.heat=Math.max(0,(who.heat||0)-30); if(who.remote) who.ultCharge=Math.min(3,(who.ultCharge||0)+1); }
+        if(!noRef&&this.ultCharge<this.ultMax){ this.ultCharge=Math.min(this.ultMax,this.ultCharge+1); try{ this.updateUltUI(); }catch(err){} }
+        this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,(tgtBonus?'🎯 +'+(n*_mul)+' 分　':'')+'熟度 -30%'+(noRef?'':'　⚡+1'),'#8fe8ff',tgtBonus);
+      } else { who.heat=Math.max(0,(who.heat||0)-30); if(who.remote&&!(this.time.now<(who._ultNoRefT||0))) who.ultCharge=Math.min(3,(who.ultCharge||0)+1); }
     }
     { const bd=who===null?(this._bd=this._bd||{}):(who._bd=who._bd||{}); // 分數明細（結算時列出算式）
       if(ko){ bd.ko=(bd.ko||0)+1; if(this.fx&&this.fx.respawn&&(vh||0)>=70) bd.tgt=(bd.tgt||0)+1; if(_rev) bd.rev=(bd.rev||0)+1; if(_crn) bd.crn=(bd.crn||0)+1; }
@@ -5857,7 +5859,7 @@ class GameScene extends Phaser.Scene {
       if(this.stats) this.stats.kos++;
       const _got=this._addScore(null,3,null,null,true,e.heat,false,e.label)||3, _x2=this._ptMul()>1?'（⚡×2）':''; e._koByT=this.time.now; e._lastHitBy='player';
       const _lv=this.fx&&this.fx.respawn;
-      this._notice(_lv?'🏆 擊落！+'+_got+' 分'+_x2+'　熟度 -30%　⚡ 大絕 +1':'🏆 擊落！+'+_got+' 分'+_x2+'　熟度 -25% 🧊','#8fe8ff');
+      this._notice(_lv?'🏆 擊落！+'+_got+' 分'+_x2+'　熟度 -30%'+(this._koNoRef?'　（大絕中不回 ⚡）':'　⚡ 大絕 +1'):'🏆 擊落！+'+_got+' 分'+_x2+'　熟度 -25% 🧊','#8fe8ff');
       if(!_lv) this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,'-25%','#8fe8ff');
 
       // ── 正向循環：擊殺 → 多汁排熱 ─────────────────────────
@@ -8105,6 +8107,7 @@ class GameScene extends Phaser.Scene {
   }
 
   fireUltimate(){
+    this._ultNoRefT=this.time.now+1500; // 這段時間內的擊落不回大絕能量（見 _addScore）
     const ck=this.charData.key;
     const aliveE=this.enemies.filter(e=>e.alive);
     const gBurst=(ox,oy,cnt,col)=>{
@@ -8288,6 +8291,7 @@ class GameScene extends Phaser.Scene {
   updateUltState(dt){
     const us=this.ultState;
     if(!us){return;}
+    this._ultNoRefT=this.time.now+1500; // 持續型大絕：結束後 1.5 秒內的擊落也不回能量
     us.timer-=dt;
     if(us.type==='pork'){
       us.sprayTimer-=dt;
@@ -8892,6 +8896,7 @@ class GameScene extends Phaser.Scene {
   }
   _aiUltBoom(e){
     if(!e.alive) return;
+    e._ultNoRefT=this.time.now+1500; // 遠端真人：這發大絕炸下去的擊落不回能量
     const R=170, now=this.time.now, kb=h=>(this.fx&&this.fx.heatKnock)?(0.55+(h||0)/100*2.0):Math.min(1.5,1+(h||0)/100*0.8);
     let hitMe=false;
     // 玩家
