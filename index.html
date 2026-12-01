@@ -3657,6 +3657,7 @@ class GameScene extends Phaser.Scene {
     const respawn=this.fx&&this.fx.respawn&&this.timeLeft>0;
     this._banner('💥 你出局了！',r+(respawn?'　（-1 ❤）':''));
     this._outMarker(this.p.x,this.p.y,'✖ 你',r.replace(/！.*$/,''));
+    this._outFxAt('H',this.playerSprite,this.pAnim,this.p.x,this.p.y,r,this.heat); this._pOutFxT=this.time.now; // 出局動畫（摔下去 / 烤焦…）
     // 擊殺訊息用短版（右側空間窄）
     const short=/被 (.+?) 推/.test(r)?'被 '+r.match(/被 (.+?) 推/)[1]+' 推落':/烤熟/.test(r)?'烤熟了':/叉子/.test(r)?'被叉子刺中':/洞/.test(r)?'掉進洞裡':/剝落/.test(r)?'外圈剝落':/傾斜/.test(r)?'滑出烤盤':/反彈/.test(r)?'被反彈出去':'掉出烤盤';
     this._pushFeed('💥 你　'+short,'#ff8a8a');
@@ -3675,15 +3676,124 @@ class GameScene extends Phaser.Scene {
         else if((this.shrinkPad||0)>0&&Math.min(e.x-G.x,G.x+G.w-e.x,e.y-G.y,G.y+G.h-e.y)<(this.shrinkPad||0)+4) why='外圈剝落掉下去';
         else why='掉出烤盤';
         this._outMarker(e.x,e.y,'✖ '+e.label,why,col);
+        this._outFxAt(e.pid||('a'+i),this.enemySprites[i],e.anim,e.x,e.y,why,e.heat); if(this.enemySprites[i]) this.enemySprites[i].setVisible(false);
         this._pushFeed(icon+' '+e.label+'　'+why,col);
       }
       this._eAlive[i]=e.alive;
     });
   }
+  // ══ 出局動畫（2026-12）══════════════════════════════════════
+  // 以前出局 = 人直接不見。現在複製一張角色圖來演（本尊照舊馬上藏起來、照舊去復活）→ 只是畫面，不碰模擬。
+  // kind：'fall' 摔下去（😨→😱，往外翻滾、縮小、變暗）/ 'cook' 烤焦（🥵→💀，變黑、冒煙、垮成一堆灰 + 焦痕）/ 'hole' 掉進洞 / 'fork' 被叉走
+  _outKind(why,heat){
+    why=why||'';
+    if(/烤熟/.test(why)||(!why&&(heat||0)>=100)) return 'cook';
+    if(/叉子/.test(why)) return 'fork';
+    if(/洞/.test(why)) return 'hole';
+    return 'fall';
+  }
+  // 往哪邊摔：最近的那個邊的方向；剛被撞飛（1.5 秒內）就照被撞的方向
+  _outDir(x,y,st){
+    const pad=_gPad||0, l=x-(G.x+pad), r=(G.x+G.w-pad)-x, t=y-(G.y+pad), b=(G.y+G.h-pad)-y, m=Math.min(l,r,t,b);
+    let nx=0, ny=0; if(m===l) nx=-1; else if(m===r) nx=1; else if(m===t) ny=-1; else ny=1;
+    if(st&&this.time.now-(st.kAt===undefined?-9999:st.kAt)<1500&&(st.kdx||st.kdy)){ const n=Math.hypot(st.kdx,st.kdy)||1, kx=st.kdx/n, ky=st.kdy/n;
+      if(kx*nx+ky*ny>0.15||m>40){ nx=kx; ny=ky; } }
+    return {x:nx,y:ny};
+  }
+  _outFxAt(id,sp,st,x,y,why,heat){
+    const kind=this._outKind(why,heat), d=kind==='fall'?this._outDir(x,y,st):{x:0,y:0};
+    if(this.netRole==='host') (this._netEv=this._netEv||[]).push({k:'o',id,t:['fall','cook','hole','fork'].indexOf(kind),x:Math.round(x),y:Math.round(y),dx:Math.round(d.x*100),dy:Math.round(d.y*100)});
+    const near=sp&&sp.scene&&Math.hypot(sp.x-x,sp.y-y)<90;
+    return this._outFx(sp,kind,near?sp.x:x,near?sp.y:y,d.x,d.y,id==='H');
+  }
+  _outFx(sp,kind,x,y,dx,dy,self){
+    let _rs=((x*31+y*17)|0)^0x5bd1e995; const rnd=()=>{ _rs=(Math.imul(_rs,1664525)+1013904223)|0; return (_rs>>>8)/16777216; }; // 只給畫面用的亂數（不碰 Math.random → 固定種子的局不會被動畫打亂）
+    try{
+      if(!sp||!sp.scene||!sp.texture) return null;
+      dx=dx||0; dy=dy||0;
+      const bs=sp.baseScale||Math.abs(sp.scaleY)||0.23, Hh=sp.height*bs, flip=sp.scaleX<0?-1:1;
+      const c=this.add.image(x,y,sp.texture.key).setDepth(kind==='cook'?9.6:8.8).setScale(bs*flip,bs).setRotation(sp.rotation||0);
+      const T0=[sp.tintTopLeft,sp.tintTopRight,sp.tintBottomLeft,sp.tintBottomRight].map(v=>(v===undefined?0xffffff:v));
+      const mix=(a,b,t)=>{ t=Math.max(0,Math.min(1,t)); const ar=a>>16&255,ag=a>>8&255,ab=a&255,br=b>>16&255,bg=b>>8&255,bb=b&255; return (Math.round(ar+(br-ar)*t)<<16)|(Math.round(ag+(bg-ag)*t)<<8)|Math.round(ab+(bb-ab)*t); };
+      const shade=(to,t)=>{ fx.dark=t; c.setTint(mix(T0[0],to,t),mix(T0[1],to,t),mix(T0[2],to,t),mix(T0[3],to,t)); };
+      const face=this.add.text(x,y-Hh*0.5-14,'',{fontSize:'26px'}).setOrigin(0.5).setDepth(41);
+      const fx={c,face,kind,self:!!self,at:this.time.now,done:false,x,y,dx,dy,em:[],dark:0};
+      const L=this._outFxs||(this._outFxs=[]); L.push(fx); if(L.length>16) L.shift();
+      shade(0xffffff,0);
+      const end=()=>{ fx.done=true; if(c.scene) c.destroy(); if(face.scene) face.destroy(); };
+      const say=(em)=>{ if(!face.scene) return; fx.em.push(em); face.setText(em).setScale(0.3).setAlpha(1); this.tweens.add({targets:face,scaleX:1,scaleY:1,duration:170,ease:'Back.easeOut'}); };
+      const snd=(k)=>{ const n=performance.now(); if(self||n-(this._outSndT||0)>260){ this._outSndT=n; this.playSound(k); } };
+      const headY=(k)=>c.y-Hh*0.5*k-14, a0=c.angle;
+      if(kind==='fall'){
+        const rot=dx>=0?1:-1;
+        let far=66; if(dx||dy){ const pad=_gPad||0; let tt=1e9; // 還在烤盤裡面就被炸飛的：一路飛到邊外面
+          if(dx>0.01) tt=Math.min(tt,(G.x+G.w-pad-x)/dx); if(dx<-0.01) tt=Math.min(tt,(G.x+pad-x)/dx); if(dy>0.01) tt=Math.min(tt,(G.y+G.h-pad-y)/dy); if(dy<-0.01) tt=Math.min(tt,(G.y+pad-y)/dy);
+          far=Phaser.Math.Clamp(tt+52,66,260); }
+        fx.far=far; say('😨');
+        const s1={t:0}; // ① 在邊邊晃一下（哇！）
+        this.tweens.add({targets:s1,t:1,duration:210,ease:'Quad.easeOut',
+          onUpdate:()=>{ if(!c.scene) return; c.setPosition(x+dx*14*s1.t,y+dy*14*s1.t); c.setAngle(a0+rot*(14*s1.t+5*Math.sin(s1.t*9))); face.setPosition(c.x,headY(1)); },
+          onComplete:()=>{ if(!c.scene) return; say('😱'); snd('fall'); const s2={t:0}; // ② 摔下去：往外翻滾、越來越小、越來越暗
+            this.tweens.add({targets:s2,t:1,duration:640+far*1.3,ease:'Quad.easeIn',
+              onUpdate:()=>{ if(!c.scene) return; const t=s2.t, k=1-0.74*t;
+                c.setPosition(x+dx*(14+far*t),y+dy*(14+far*t)+26*t*t); c.setAngle(a0+rot*(14+560*t)); c.setScale(bs*flip*k,bs*k); shade(0x3c3c52,t*0.85);
+                const al=t>0.62?Math.max(0,1-(t-0.62)/0.38):1; c.setAlpha(al); if(face.scene) face.setPosition(c.x,headY(k)).setAlpha(al); },
+              onComplete:end}); }});
+      } else if(kind==='cook'){
+        say('🥵'); snd('char');
+        const mark=this.add.graphics().setDepth(7.9).setPosition(x,y+Hh*0.42).setAlpha(0); mark.fillStyle(0x0d0a08,0.55); mark.fillEllipse(0,0,Hh*0.95,Hh*0.34); mark.fillStyle(0x000000,0.35); mark.fillEllipse(0,0,Hh*0.6,Hh*0.2); fx.mark=mark;
+        const puff=(col,al,up)=>{ const g=this.add.graphics().setDepth(10.6).setPosition(c.x+(rnd()-0.5)*Hh*0.5,c.y-Hh*(0.1+rnd()*0.3)); g.fillStyle(col,al); g.fillCircle(0,0,4+rnd()*5);
+          this.tweens.add({targets:g,y:g.y-up-rnd()*18,x:g.x+(rnd()-0.5)*22,scaleX:2.3,scaleY:2.3,alpha:0,duration:620+rnd()*260,ease:'Quad.easeOut',onComplete:()=>{ if(g.scene) g.destroy(); }}); };
+        for(let i=0;i<5;i++) puff(0xffb24a,0.9,26); // 幾顆火星就好（畫面不要太紅）
+        const s={t:0}; let n=0, skull=false;
+        this.tweens.add({targets:s,t:1,duration:1450,
+          onUpdate:()=>{ if(!c.scene) return; const t=s.t, u=Math.min(1,t/0.45);
+            shade(mix(0x7a4a22,0x15110e,u),Math.min(1,u*1.25)); // 先焦黃 → 再整個變黑
+            const sh=t<0.5?Math.sin(t*150)*2.6*(1-t/0.5):0, cr=t>0.55?Math.min(1,(t-0.55)/0.3):0, e=cr*cr; // 抖一抖 → 垮下去變一堆灰
+            c.setPosition(x+sh,y+Hh*0.36*e); c.setScale(bs*flip*(1+0.05*Math.sin(t*40)*(1-cr)+0.3*e),bs*(1-0.06*Math.min(1,t/0.3)-0.72*e)); c.setAngle(a0*(1-Math.min(1,t*4)));
+            c.setAlpha(t>0.86?Math.max(0,1-(t-0.86)/0.14):1);
+            if(face.scene) face.setPosition(x,y+Hh*0.36*e-Hh*0.5*(1-0.7*e)-14).setAlpha(t>0.8?Math.max(0,1-(t-0.8)/0.12):1);
+            if(t>n*0.085&&t<0.8){ n++; puff(0x4a4744,0.5,34); } // 黑煙
+            if(!skull&&t>0.42){ skull=true; say('💀'); }
+            if(mark.scene) mark.setAlpha(Math.min(1,t/0.5)); },
+          onComplete:()=>{ end(); if(mark.scene) this.tweens.add({targets:mark,alpha:0,delay:900,duration:1500,onComplete:()=>{ if(mark.scene) mark.destroy(); }}); }});
+      } else if(kind==='hole'){
+        const HS=this.netRole==='client'?((this._snap&&this._snap.ho)||[]).map(h=>({x:h[0],y:h[1],r:h[2]})):(this.holes||[]);
+        let hx=x, hy=y+Hh*0.3, best=1e9; HS.forEach(h=>{ const d=Math.hypot(h.x-x,h.y-y); if(d<best&&d<(h.r||30)+50){ best=d; hx=h.x; hy=h.y; } });
+        if(best>1e8&&_gCore>0){ const cx=G.x+G.w/2, cy=G.y+G.h/2, d=Math.hypot(x-cx,y-cy)||1; if(d<_gCore+60){ const k=Math.min(1,Math.max(0,_gCore-26)/d); hx=cx+(x-cx)*k; hy=cy+(y-cy)*k; } }
+        say('😱'); snd('fall'); const s={t:0};
+        this.tweens.add({targets:s,t:1,duration:620,ease:'Quad.easeIn',
+          onUpdate:()=>{ if(!c.scene) return; const t=s.t, k=1-0.9*t, m=Math.min(1,t*1.6); c.setPosition(x+(hx-x)*m,y+(hy-y)*m); c.setAngle(a0+500*t); c.setScale(bs*flip*k,bs*k); shade(0x120c08,t);
+            c.setAlpha(t>0.8?Math.max(0,1-(t-0.8)/0.2):1); if(face.scene) face.setPosition(c.x,headY(k)).setAlpha(t>0.7?Math.max(0,1-(t-0.7)/0.3):1); },
+          onComplete:end});
+      } else { // 被叉走：往上被拎走
+        say('😵'); const s={t:0};
+        this.tweens.add({targets:s,t:1,duration:560,ease:'Quad.easeIn',
+          onUpdate:()=>{ if(!c.scene) return; const t=s.t; c.setPosition(x+Math.sin(t*20)*4*(1-t),y-150*t); c.setAngle(a0+Math.sin(t*14)*16); c.setAlpha(t>0.6?Math.max(0,1-(t-0.6)/0.4):1); if(face.scene) face.setPosition(c.x,headY(1)).setAlpha(c.alpha); },
+          onComplete:end});
+      }
+      return fx;
+    }catch(err){ console.error('[outfx]',err); return null; }
+  }
+  // 客戶端：房主說「誰、怎麼出局」→ 用自己畫面上那個人的位置演
+  _netOut(ev){
+    const me=ev.id===window.MP.myId, rec=me?null:this._netEnts[ev.id], sp=me?this.playerSprite:(rec&&rec.sp);
+    if(!sp||!sp.scene) return;
+    if(me) this._selfOT=performance.now(); else rec._oT=performance.now();
+    const near=Math.hypot(sp.x-ev.x,sp.y-ev.y)<90;
+    this._outFx(sp,['fall','cook','hole','fork'][ev.t]||'fall',near?sp.x:ev.x,near?sp.y:ev.y,(ev.dx||0)/100,(ev.dy||0)/100,me);
+  }
+  // 'o' 事件掉了（快照是可以丟的）→ 自己猜：很熟又還在烤盤上 = 烤焦；在中間的洞旁邊 = 掉進洞；其他 = 摔下去
+  _netOutGuess(sp,x,y,h,self,st){
+    if(!sp||!sp.scene) return null;
+    const cx=G.x+G.w/2, cy=G.y+G.h/2;
+    const kind=(_gCore>0&&Math.hypot(x-cx,y-cy)<_gCore+30)?'hole':(((h||0)>=88&&inGrill(x,y,10))||((h||0)>=70&&inGrill(x,y,28)))?'cook':'fall', d=kind==='fall'?this._outDir(x,y,st):{x:0,y:0};
+    return this._outFx(sp,kind,sp.x,sp.y,d.x,d.y,self);
+  }
   // 出局地點：紅色 ✖ + 名字 + 原因，1.6 秒淡出（位置夾在烤盤內，看得到）
   _outMarker(x,y,name,why,col){
     try{
-      const cx=Phaser.Math.Clamp(x,G.x+70,G.x+G.w-70), cy=Phaser.Math.Clamp(y,G.y+40,G.y+G.h-30);
+      const cx=Phaser.Math.Clamp(x,G.x+70,G.x+G.w-70), cy=Phaser.Math.Clamp(y+(y+52>G.y+G.h-30?-70:52),G.y+40,G.y+G.h-30); // 放在腳下（太靠下面就放頭上），不要蓋住出局動畫
       const t=this.add.text(cx,cy,name+'\n'+why,{fontSize:'15px',color:col||'#ff8a8a',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000000',strokeThickness:5,align:'center'}).setOrigin(0.5).setDepth(64);
       t.setScale(0.7); this.tweens.add({targets:t,scaleX:1,scaleY:1,duration:150,ease:'Back.easeOut'});
       this.tweens.add({targets:t,alpha:0,y:cy-26,delay:1300,duration:500,onComplete:()=>{ if(t.scene) t.destroy(); }});
@@ -4558,7 +4668,7 @@ class GameScene extends Phaser.Scene {
       this._netKeepAlive();
     } else {
       s.on('game_end',(d)=>{ if(this._netEnding||!this.sys||!this.sys.isActive()) return; this._netEnding=true; this._netBoard=d&&d.board||null; this.statusTxt.setText('時間到！'); this.endGame(true,true); });
-      s.on('snap',(sn)=>{ this._snap=sn; this._snapAt=performance.now(); if(sn.ev) sn.ev.forEach(ev=>{ try{ if(ev.k==='b') this._banner(ev.t,ev.d); else if(ev.k==='f') this._pushFeed(ev.m,ev.c); else if(ev.k==='h') this._netHit(ev); else if(ev.k==='sk') this._netSkillEv(ev); else if(ev.k==='rs') this._netRs(ev); else if(ev.k==='em'){ if(ev.id!==window.MP.myId){ this._emoteShow(ev.id,ev.n); if(!/^a\d+$/.test(String(ev.id))) this.playSound('emote'); } } }catch(err){ console.error('[net ev]',err); } }); });
+      s.on('snap',(sn)=>{ this._snap=sn; this._snapAt=performance.now(); if(sn.ev) sn.ev.forEach(ev=>{ try{ if(ev.k==='b') this._banner(ev.t,ev.d); else if(ev.k==='f') this._pushFeed(ev.m,ev.c); else if(ev.k==='h') this._netHit(ev); else if(ev.k==='sk') this._netSkillEv(ev); else if(ev.k==='rs') this._netRs(ev); else if(ev.k==='o') this._netOut(ev); else if(ev.k==='em'){ if(ev.id!==window.MP.myId){ this._emoteShow(ev.id,ev.n); if(!/^a\d+$/.test(String(ev.id))) this.playSound('emote'); } } }catch(err){ console.error('[net ev]',err); } }); });
       s.on('host_left',()=>{ this._banner('😢 房主離線了','這局無法繼續，2 秒後回到大廳');
         this.time.delayedCall(2000,()=>{ const ov=document.getElementById('lobby-overlay'); if(ov){ ov.classList.remove('hidden'); if(typeof Lobby!=='undefined') Lobby.showLanding(); }
           window.setTimeout(()=>{ if(gameInstance){ gameInstance.destroy(true); gameInstance=null; } },16); }); });
@@ -4789,6 +4899,7 @@ class GameScene extends Phaser.Scene {
   _hostTick(dt){
     this._netT-=dt; this._netZT-=dt;
     if(this._netT>0) return; this._netT=1/15;
+    if(!this._resultShown&&!this._finishing) this._watchAiOuts(); // 上一步才出局的人：出局事件跟「他不在了」要在同一份快照裡（不然加入的人先看到人不見，下一份才有動畫）
     const R=v=>Math.round(v), st=this.stats||{};
     const ents=[{id:'H',k:this.charData.key,n:window.MP.myNickname||'房主',x:R(this.p.x),y:R(this.p.y),h:R(this.heat),a:this.alive?1:0,g:(this._ghostT>0&&!this._pOut)?Math.max(1,Math.min(99,R(this._ghostT*10))):0,...(this._dropT>0&&!this._pOut?{dp:Math.max(1,R(this._dropT*100))}:{}),gh:this._pOut?1:0,lv:this.lives,pp:this.activeEffects.pepBoost>0?1:0,fo:(this.alive&&!this._pOut&&this.activeEffects.foil>0)?+this.activeEffects.foil.toFixed(1):0,...(this._pOut&&this._gp?(()=>{ const a=this._rimAim(this._gp,this._gChg?this._gCh:0); return {ga:[R(a.x),R(a.y),(this._ghostCD||0)<=0?1:0,0,this._gChg?+this._gCh.toFixed(2):-1]}; })():{}),sk:this._inHotSoy?1:0,...((this.dashState&&this.dashState.active&&this.alive&&!this._pOut)?{d:[R(this.dashState.dx*10),R(this.dashState.dy*10)]}:{}),s:this.score||0,u:Math.floor(this.ultCharge||0),ab:(this.alive&&!this._pOut&&this.abilityActive)?({armor:1,glide:2,shield:3,spin:4}[this.abilityActive.type]||0):0}];
     this.enemies.forEach((e,i)=>ents.push({id:e.pid||('a'+i),k:e.ck,n:e.label,x:R(e.x),y:R(e.y),h:R(e.heat||0),a:(e.alive||e.isGhost)?1:0,g:e._ghostT>0?Math.max(1,Math.min(99,R(e._ghostT*10))):0,...(e.alive&&e._dropT>0?{dp:Math.max(1,R(e._dropT*100))}:{}),gh:e.isGhost?1:0,lv:e.lives??0,pp:(e.activeEffects&&e.activeEffects.pepBoost>0)?1:0,fo:(e.alive&&!e.isGhost&&e.activeEffects&&e.activeEffects.foil>0)?+e.activeEffects.foil.toFixed(1):0,...(e.isGhost&&e._gp?(()=>{ const a=this._rimAim(e._gp,e._gChg?e._gCh:0); return {ga:[R(a.x),R(a.y),(e._gcd||0)<=0?1:0,+((e._gcd||0)/6).toFixed(2),e._gChg?+e._gCh.toFixed(2):-1]}; })():{}),sk:e._inHot?1:0,...((e.charging&&e.alive&&!e.isGhost)?{d:[R(((e._dashT>0?e._ddx:e.chDx)||0)*10),R(((e._dashT>0?e._ddy:e.chDy)||0)*10)]}:{}),s:e.score||0,u:(e.ultCharge||0),pc:e.remote?+(e._pushCD||0).toFixed(2):0,...(e.remote?{q:e._ack||0,qa:+((performance.now()-(e._ackAt||0))/1000).toFixed(3),sc:+Math.max(0,((e._skReady||0)-this.time.now)/1000).toFixed(1),ab:e.alive?this._rAb(e):0,
@@ -4892,6 +5003,7 @@ class GameScene extends Phaser.Scene {
       const big=Math.hypot(en.x-rec.x,en.y-rec.y)>120; rec.x=big?en.x:rec.x+(en.x-rec.x)*Math.min(1,dt*14); rec.y=big?en.y:rec.y+(en.y-rec.y)*Math.min(1,dt*14);
       const _dp=this._netDp(rec,en,dt,rec.x,rec.y,false,rec.anim), _dh=_dp>BBQ_DROP.fall; // 正在掉回烤盤（_dh：還在等光柱，人還沒出現）
       rec.sp.setVisible(!!en.a&&!_dh); rec.tag.setVisible(!!en.a&&!_dp); rec.ok=!!en.a&&!en.gh&&!en.g; // ok：可以被瞄準（活著、不是鬼魂、不在無敵）
+      { const _al=!!en.a&&!en.gh&&!_dh; if(rec._wasA&&!_al&&!(performance.now()-(rec._oT||0)<1500)) this._netOutGuess(rec.sp,rec.x,rec.y,rec._h,false,rec.anim); if(_al) rec._h=en.h; rec._wasA=_al; } // 出局動畫平常跟著 'o' 事件；事件掉了才在這裡補
       if(en.a&&!_dh){ this._animChar(rec.sp,rec.anim,rec.x,rec.y,dt,{base:rec.sp.baseScale,heat:en.h,shadow:this.shadowLayer,lift:bbqDropLift(_dp,rec.y),inv:(en.g&&!en.gh&&!_dp)?Math.min(1,en.g/10/BBQ_T.inv):0,dash:(en.d&&!en.gh)?{dx:en.d[0]/10,dy:en.d[1]/10}:null});
         if(en.gh) rec.sp.setTint(0xaaccff); else this._litTint(rec.sp,en.h);
         rec.sp.setAlpha(en.gh?0.5:((en.g&&!_dp)?0.74+0.2*Math.sin(this.time.now*0.016):1));
@@ -4946,11 +5058,12 @@ class GameScene extends Phaser.Scene {
     }
     if(C.x||C.y){ const k=Math.min(1,dt*10), cx=C.x*k, cy=C.y*k; this.p.x+=cx; this.p.y+=cy; C.x-=cx; C.y-=cy; H.forEach(h=>{h.x+=cx;h.y+=cy;}); }
     if(en.gh){ const k=Math.min(1,dt*14); this.p.x+=(en.x-this.p.x)*k; this.p.y+=(en.y-this.p.y)*k; } // 鬼魂：位置完全跟房主
-    if(this._netWasA&&!(en.a&&!en.gh)){ this.playSound('death'); this._addTrauma(0.6); } // 自己出局：音效 + 震一下
+    if(this._netWasA&&!(en.a&&!en.gh)){ this.playSound('death'); this._addTrauma(0.6); // 自己出局：音效 + 震一下
+      if(!(performance.now()-(this._selfOT||0)<1500)) this._netOutGuess(this.playerSprite,this.p.x,this.p.y,this._netLastH,true,this.pAnim); } // 出局動畫（'o' 事件掉了才在這裡補）
     if(this._netLastS!==undefined&&en.s-this._netLastS>=3&&en.a&&!en.gh){ this.cameras.main.flash(200,255,200,0,false); this.playSound('good'); this._notice('🏆 擊落得分！+'+(Math.round((en.s-this._netLastS)*10)/10),'#8fe8ff'); }
     this._netLastS=en.s;
     if(en.a&&!en.gh&&!this._netWasA&&this._netLastX!==undefined&&!(performance.now()-(this._rsEvT||0)<4000)) this._respawnBeacon(this._netLastX,this._netLastY,en.x,en.y,BBQ_DROP.fall*1000+250); // 自己復活：顯示在哪裡（平常光柱跟著 'rs' 事件先出現；事件掉了才走這裡）
-    if(en.a&&!en.gh){ this._netLastX=en.x; this._netLastY=en.y; } this._netWasA=!!(en.a&&!en.gh);
+    if(en.a&&!en.gh){ this._netLastX=en.x; this._netLastY=en.y; this._netLastH=en.h; } this._netWasA=!!(en.a&&!en.gh);
     if(en.pp&&en.a&&this._netLayer&&this._netLayer.scene) this._drawPepAura(this._netLayer,this.p.x,this.p.y);
     if(en.ab&&en.a&&!en.gh&&this._netLayer&&this._netLayer.scene) this._skAura(this._netLayer,en.ab,this.p.x,this.p.y);
     if(this._netLayer&&this._netLayer.scene) this._netFoil(this._netLayer,en,this.p.x,this.p.y,true);
@@ -5685,6 +5798,15 @@ class GameScene extends Phaser.Scene {
     };
     if(type==='emote'){ mk(784,0.07,0.09,'triangle'); setTimeout(()=>{ if(this.ac) mk(1175,0.1,0.08,'triangle'); },65); return; } // 表情：啵啵
     if(type==='thud'){ mk(130,0.13,0.30); mk(74,0.26,0.28,'triangle'); return; } // 掉回烤盤：咚
+    if(type==='fall'){ // 摔下去：一路往下滑的口哨聲
+      const o=ac.createOscillator(),g=ac.createGain(); o.type='sine'; o.connect(g); g.connect(BBQVol.out(ac));
+      o.frequency.setValueAtTime(1050,now); o.frequency.exponentialRampToValueAtTime(170,now+0.62);
+      g.gain.setValueAtTime(0.0001,now); g.gain.linearRampToValueAtTime(0.10,now+0.04); g.gain.exponentialRampToValueAtTime(0.001,now+0.66);
+      o.start(now); o.stop(now+0.7); return; }
+    if(type==='char'){ // 烤焦：滋——
+      try{ const sz=Math.floor(ac.sampleRate*0.9),buf=ac.createBuffer(1,sz,ac.sampleRate),d=buf.getChannelData(0); for(let i=0;i<sz;i++){ const u=i/sz; d[i]=(Math.random()*2-1)*(1-u)*(0.6+0.4*Math.sin(u*90))*0.16; }
+        const sN=ac.createBufferSource(),hf=ac.createBiquadFilter(); hf.type='highpass'; hf.frequency.value=3200; sN.buffer=buf; sN.connect(hf); hf.connect(BBQVol.out(ac)); sN.start(now); }catch(e){}
+      mk(190,0.22,0.10,'triangle'); return; }
     if(type==='foil'){ // 撿到鋁箔：嘩啦的銀色上滑音
       [880,1175,1568,2093].forEach((fr,i)=>setTimeout(()=>{ if(this.ac) mk(fr,0.28,0.09,'triangle'); },i*55));
       try{ const sz=Math.floor(ac.sampleRate*0.35),buf=ac.createBuffer(1,sz,ac.sampleRate),d=buf.getChannelData(0); for(let i=0;i<sz;i++) d[i]=(Math.random()*2-1)*(1-i/sz)*0.12;
@@ -6309,7 +6431,7 @@ class GameScene extends Phaser.Scene {
     if(this.wobbleTween){this.wobbleTween.stop();this.wobbleTween=null;}
     if(this.playerSprite){
       const _bs=this.playerSprite.baseScale||0.26; // 以原本大小為基準（以前寫死 1.2 會把角色放大到蓋住整個畫面）
-      if(!win) this.tweens.add({targets:this.playerSprite,scaleY:_bs*0.15,scaleX:_bs*1.6,alpha:0.3,duration:400});
+      if(!win){ if(this._pOutFxT===this.time.now) this.playerSprite.setAlpha(0); else this.tweens.add({targets:this.playerSprite,scaleY:_bs*0.15,scaleX:_bs*1.6,alpha:0.3,duration:400}); }
       else     this.tweens.add({targets:this.playerSprite,scaleX:_bs*1.4,scaleY:_bs*1.4,angle:360,duration:600});
     }
     const winMsg=win?(this.gameMode==='team'&&this.playerTeam!=='none'?(this.playerTeam==='blue'?'🟦 藍隊勝利！':'🟥 紅隊勝利！'):'撐過去了！'):'你死了';
