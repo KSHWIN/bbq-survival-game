@@ -729,7 +729,7 @@ html.bbq-touch .wr-invite { min-height:44px; }
   <div id="screen-join" class="lobby-card wd-form" style="display:none">
     <div class="wd-title">加入<b>房間</b></div>
     <div class="lobby-invite" id="join-invite" style="display:none"></div>
-    <input class="lobby-input wd-code" id="join-code" placeholder="房號 6 碼" aria-label="房號（6 碼）" maxlength="6" autocomplete="off">
+    <input class="lobby-input wd-code" id="join-code" placeholder="房號 6 碼" aria-label="房號（6 碼）" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <input class="lobby-input" id="join-nickname" placeholder="你的暱稱" aria-label="你的暱稱" maxlength="12">
     <div class="lobby-error" id="join-error"></div>
     <button class="wd-btn" onclick="Lobby.joinRoom()">🚪 進房</button>
@@ -4271,6 +4271,9 @@ class GameScene extends Phaser.Scene {
   // 連線狀態提示：斷線、收不到房主畫面時跳出來（以前畫面就直接不動，不知道發生什麼事）
   _netStatus(){
     const s=window.MP&&window.MP.socket; if(!s) return;
+    if(this.netRole==='client'){ const nw=performance.now(); if(nw-(this._pingAt||0)>500){ this._pingAt=nw; // 左下角小字：跟房主之間來回要多久
+      if(!this._pingTxt||!this._pingTxt.scene) this._pingTxt=this.add.text(8,H-6,'',{fontSize:'12px',color:'#cfe8cf',fontFamily:'sans-serif',stroke:'#000',strokeThickness:3}).setOrigin(0,1).setDepth(80).setAlpha(0.85);
+      const p=this._ping; this._pingTxt.setText(p==null?'':'📶 '+Math.round(p)+'ms').setColor(p>250?'#ff7b6b':p>140?'#ffd866':'#cfe8cf'); } }
     let msg='';
     if(!s.connected) msg='⚠ 連線中斷，正在重新連線…';
     else if(this.netRole==='client'&&!this._netEnding&&performance.now()-(this._snapAt||0)>1500) msg='⚠ 收不到房主的畫面…\n房主網路不穩，或房主把遊戲視窗縮小了';
@@ -4597,7 +4600,8 @@ class GameScene extends Phaser.Scene {
     if(en.gh||!en.a||_skF){ H.length=0; C.x=C.y=0; if(_skF&&en.a&&!en.gh){ const k=Math.min(1,dt*16); this.p.x+=(en.x-this.p.x)*k; this.p.y+=(en.y-this.p.y)*k; } }
     else if(this._corrSnap!==this._snap){ this._corrSnap=this._snap;
       let ref=null; const ts=this._seqT&&this._seqT[en.q];
-      if(ts!==undefined){ const tq=ts+(en.qa||0)*1000; for(const h of H){ if(!ref||Math.abs(h.t-tq)<Math.abs(ref.t-tq)) ref=h; } if(ref&&Math.abs(ref.t-tq)>150) ref=null; }
+      if(ts!==undefined){ const _rt=(this._snapAt||now)-ts-(en.qa||0)*1000; if(_rt>=0&&_rt<5000) this._ping=this._ping==null?_rt:this._ping*0.85+_rt*0.15;
+        const tq=ts+(en.qa||0)*1000; for(const h of H){ if(!ref||Math.abs(h.t-tq)<Math.abs(ref.t-tq)) ref=h; } if(ref&&Math.abs(ref.t-tq)>150) ref=null; }
       const ex=en.x-(ref?ref.x:this.p.x), ey=en.y-(ref?ref.y:this.p.y);
       if(!this._netWasA||Math.hypot(ex,ey)>110){ this.p.x+=ex; this.p.y+=ey; H.forEach(h=>{h.x+=ex;h.y+=ey;}); C.x=C.y=0; } // 被撞飛、復活：直接跳過去
       else if(Math.hypot(ex,ey)>3){ C.x=ex; C.y=ey; } else { C.x=C.y=0; }
@@ -9520,7 +9524,24 @@ const Lobby = {
     const done = () => { if (!b) return; b.classList.add('ok'); b.textContent = '✓ 已複製，貼給朋友';
       clearTimeout(this._invT); this._invT = setTimeout(() => { b.classList.remove('ok'); b.textContent = '🔗 複製邀請連結'; }, 2200); };
     const fail = () => { try { window.prompt('複製這個連結傳給朋友：', url); } catch (e) {} };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fail); else fail();
+    this._copyText(url).then(ok => ok ? done() : fail());
+  },
+  // 真的複製成功才回 true。LINE / FB 內建瀏覽器、頁面沒焦點時 clipboard API 會被拒絕 → 退回舊方法（選取 + execCommand）
+  _copyText(text) {
+    const old = () => { try { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;font-size:16px;-webkit-user-select:text;user-select:text';
+      document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy'); ta.remove(); return !!ok; } catch (e) { return false; } };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(() => true, () => old()); } catch (e) {}
+    return Promise.resolve(old());
+  },
+  // 從貼上的東西裡找房號：邀請連結（?room=）、「房號：XXXXXX」、前後有空白 / 換行都行
+  _codeFrom(txt) {
+    txt = String(txt || '');
+    let m = txt.match(/[?&#]room=([A-Za-z0-9]{6})(?![A-Za-z0-9])/i); if (m) return m[1].toUpperCase();
+    const up = txt.toUpperCase();
+    m = up.match(/(?:^|[^A-Z0-9])([A-HJ-NP-Z2-9]{6})(?![A-Z0-9])/); if (m) return m[1];
+    return up.replace(/[^A-Z0-9]/g, '').slice(0, 6);
   },
   _joinWaitStop() { clearTimeout(this._joinWaitT); this._joinWaitT = null; },
   _initInvite() {
@@ -9529,7 +9550,16 @@ const Lobby = {
     // Enter 送出（中文輸入法選字的 Enter 不算）
     const onEnter = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); fn(); } }); };
     onEnter('create-nickname', () => this.createRoom()); onEnter('join-code', () => this.joinRoom()); onEnter('join-nickname', () => this.joinRoom());
-    const jc = document.getElementById('join-code'); if (jc) jc.addEventListener('input', () => this._joinWaitStop());
+    const jc = document.getElementById('join-code');
+    if (jc) {
+      jc.addEventListener('input', e => { this._joinWaitStop(); if (e.isComposing) return;
+        const v = jc.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (v !== jc.value) jc.value = v; });
+      jc.addEventListener('paste', e => { const cd = e.clipboardData || window.clipboardData, txt = cd && cd.getData('text'); if (!txt) return;
+        e.preventDefault(); jc.value = this._codeFrom(txt); this._joinWaitStop();
+        const jn = document.getElementById('join-nickname'); if (jc.value.length === 6 && jn && !jn.value.trim()) jn.focus(); });
+    }
+    // 在輸入框打字時，按鍵不要傳到遊戲：Phaser 開著時會吃掉 S / R / 空白（房號打不出來），最上面的全域 keydown 會擋方向鍵（游標不能左右移）
+    document.addEventListener('keydown', e => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') && e.key !== 'Escape') e.stopPropagation(); });
     const rc = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (rc.length !== 6 || !jc) return;
     this.showJoin(); jc.value = rc;
@@ -9642,6 +9672,7 @@ const Lobby = {
     if (this._socket) return; // 連線中：連上後執行最後一次要求的動作
     // 直接用 WebSocket（比較即時）；連不上才退回 polling
     const s = io(SERVER_URL, { transports: ['websocket', 'polling'], tryAllTransports: true }); this._socket = s; window.MP.socket = s;
+    this._lagSim(s);
     // 注意：'connect' 在每次斷線重連後都會再觸發。以前每次都重跑「建立房間」→ 房號自己變掉、朋友找不到房間。
     s.on('connect', () => {
       if (!window.MP.myId) window.MP.myId = s.id; // 固定的玩家編號：重連後 socket.id 會變，但遊戲裡要認得你
@@ -9660,6 +9691,24 @@ const Lobby = {
       else if (ev === 'game_event' && d && d.type === 'tally' && d.tally) this._setTally(d.tally);
       else if (ev === 'game_end' && d && d.tally) this._setTally(d.tally);
     } catch (e) { console.error('[lobby any]', e); } });
+  },
+
+  // ── 模擬爛網路（測連線品質用）：網址加 ?lag=150 → 這個視窗的 ping 多 150ms（送出、收到各慢一半）；
+  //    &jit=60 = 每個封包再隨機多 0–60ms（忽快忽慢）；&loss=5 = 5% 的按鍵 / 畫面封包直接丟掉。沒加參數 → 什麼都不做。
+  _lagSim(s) {
+    let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    const ms = Math.max(0, Math.min(2000, +q.get('lag') || 0)), jit = Math.max(0, Math.min(1000, +q.get('jit') || 0)), loss = Math.max(0, Math.min(60, +q.get('loss') || 0));
+    if (!ms && !jit && !loss) return;
+    window.BBQ_LAG = { ms, jit, loss };
+    const dl = () => ms / 2 + Math.random() * jit, drop = ev => (ev === 'snap' || ev === 'input') && Math.random() * 100 < loss;
+    let tOut = 0, tIn = 0; // 順序不能亂（真的網路也是照順序到）
+    const em = s.emit.bind(s), oe = s.onevent.bind(s);
+    s.emit = function (ev, ...a) { if (drop(ev)) return s; const n = performance.now(), t = Math.max(n + dl(), tOut); tOut = t; setTimeout(() => em(ev, ...a), t - n); return s; };
+    s.onevent = function (p) { const ev = p && p.data && p.data[0]; if (drop(ev)) return; const n = performance.now(), t = Math.max(n + dl(), tIn); tIn = t; setTimeout(() => oe(p), t - n); };
+    const b = document.createElement('div'); b.id = 'lag-badge';
+    b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:10050;background:#000c;color:#ffd866;font:bold 13px sans-serif;padding:5px 10px;border-radius:8px;pointer-events:none';
+    b.textContent = '🐢 模擬爛網路：ping +' + ms + 'ms' + (jit ? '　抖動 ' + jit + 'ms' : '') + (loss ? '　掉包 ' + loss + '%' : '');
+    document.body.appendChild(b);
   },
 
   _rejoin(s) {
@@ -9866,7 +9915,8 @@ const Lobby = {
     const t = document.getElementById('wr-ticket');
     const done = () => { if (!t) return; t.classList.remove('copied'); void t.offsetWidth; t.classList.add('copied');
       clearTimeout(this._copyT); this._copyT = setTimeout(() => t.classList.remove('copied'), 1600); };
-    if (navigator.clipboard) navigator.clipboard.writeText(this._roomCode).then(done, done); else done();
+    const code = this._roomCode; // 以前複製失敗也蓋「已複製」→ 其實什麼都沒複製到
+    this._copyText(code).then(ok => { if (ok) done(); else { try { window.prompt('這個瀏覽器不讓網頁自動複製，請手動複製房號：', code); } catch (e) {} } });
   },
 
   startGame() {
