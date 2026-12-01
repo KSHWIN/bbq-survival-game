@@ -780,7 +780,7 @@ html.bbq-touch .wr-invite { min-height:44px; }
           <button class="wr-toggle" id="wr-mode-btn" onclick="Lobby.toggleMode()">個人制</button></div>
         <div class="wr-set"><span>開局大絕</span>
           <button class="wr-toggle wr-switch" id="wr-ult-btn" onclick="Lobby.toggleUlt()">關</button></div>
-        <div class="wr-set"><span>人數</span>
+        <div class="wr-set" title="總人數：真人不夠的位子由 AI 補上"><span>總人數</span>
           <div class="wr-stepper"><button class="wr-toggle wr-step" onclick="Lobby.adjMax(-1)">−</button>
           <span class="wr-setting-val" id="wr-max-val">4</span>
           <button class="wr-toggle wr-step" onclick="Lobby.adjMax(+1)">+</button></div></div>
@@ -1377,10 +1377,9 @@ class TeamScene extends Phaser.Scene {
         const c=_aiPick[i];
         this.participants.push({id:'ai'+i,name:'AI '+(i+1),charKey:c.key,char:c,team:'none',isPlayer:false});
       }
-      // 再來一局：沿用房主上一局在這個畫面選的設定（熱源 / 難度 / 道具 / AI 戰術 / 模式 / AI 的隊伍）
+      // 再來一局：沿用房主上一局在這個畫面選的設定（熱源 / 難度 / 道具 / AI 戰術 / AI 的隊伍）。模式、人數一律看等待室
       const L=data.rematch&&window.MP.isHost&&window.MP._lastSetup;
       if(L){ ['heatMode','aiDiff','itemRate','aiStyle'].forEach(k=>{ if(L[k]!=null) data[k]=L[k]; });
-        if(L.gameMode) this.gameMode=L.gameMode;
         this.participants.forEach(p=>{ if(!p.isPlayer&&L.teams&&L.teams[p.id]) p.team=L.teams[p.id]; }); }
     } else {
       // 單人模式：玩家 + AI 隨機選角
@@ -1435,7 +1434,12 @@ class TeamScene extends Phaser.Scene {
       if(title){ g.fillStyle(0xffd23f,1); g.fillRoundedRect(x+18,y-12,title.length*15+26,24,12);
         this.add.text(x+31,y,title,{fontSize:'14px',color:'#3a1406',fontFamily:FF}).setOrigin(0,0.5).setDepth(5); } };
 
-    // ── 模式切換：個人制 / 隊伍制（膠囊）──
+    // ── 模式切換：個人制 / 隊伍制（膠囊）── 連線時只顯示（模式、人數都在等待室調，這裡不能改 → 不會有兩個地方）
+    if(this.mpMode){ const g=this.add.graphics().setDepth(5); g.fillStyle(0x000000,0.5); g.fillRoundedRect(cx-200,85,400,38,19); g.lineStyle(2,0xffb43a,0.6); g.strokeRoundedRect(cx-200,85,400,38,19);
+      this.add.text(cx-184,104,this.gameMode==='team'?'⚔ 隊伍制（藍 vs 紅）':'🍖 個人制（全員互打）',{fontSize:'15px',color:'#fff4d6',fontFamily:FF,stroke:'#3a1406',strokeThickness:3}).setOrigin(0,0.5).setDepth(6);
+      this.add.text(cx+184,104,'🔒 模式、人數在等待室調',{fontSize:'12px',color:'#d9b98a',fontFamily:FF}).setOrigin(1,0.5).setDepth(6);
+      this.modeBtns=[]; }
+    else {
     { const g=this.add.graphics().setDepth(5); g.fillStyle(0x000000,0.5); g.fillRoundedRect(cx-176,85,352,38,19); g.lineStyle(2,0xffb43a,0.6); g.strokeRoundedRect(cx-176,85,352,38,19); }
     const mBtns=[];
     ['🍖 個人制（全員互打）','⚔ 隊伍制（藍 vs 紅）'].forEach((lbl,i)=>{
@@ -1450,6 +1454,7 @@ class TeamScene extends Phaser.Scene {
       b.set(i===(this.gameMode==='team'?1:0)); mBtns.push(b);
     });
     this.modeBtns=mBtns;
+    }
 
     // ── 隊伍面板（只在隊伍制顯示）──
     const tp=(x,w,fill,line,lbl,col)=>{ const g=this.add.graphics().setDepth(5);
@@ -1462,7 +1467,8 @@ class TeamScene extends Phaser.Scene {
 
     // ── 左下木板：比賽設定 ──
     const BX=24, BY=440, BW=592, BH=H-BY-16;
-    board(BX,BY,BW,BH,'比賽設定');
+    const _ro=this.mpMode&&!window.MP.isHost; // 連線的客人：這一塊只能看（以前按得動、但其實沒作用）
+    board(BX,BY,BW,BH,_ro?'比賽設定（房主決定）':'比賽設定');
     const rowY=[478,530,582,634], lx=BX+22, bx0=BX+112;
     const rowLbl=(y,t)=>{ this.add.text(lx,y,t,{fontSize:'15px',color:'#ffcf4a',fontFamily:FF}).setOrigin(0,0.5).setDepth(6);
       return this.add.text(BX+BW-18,y,'',{fontSize:'11px',color:'#b08a66',fontFamily:FF,align:'right',wordWrap:{width:96,useAdvancedWrap:true}}).setOrigin(1,0.5).setDepth(6); };
@@ -1472,29 +1478,39 @@ class TeamScene extends Phaser.Scene {
     const hmHint=rowLbl(rowY[0],'熱源模式');
     const _hmBtns=HM.map(([k,label,col,ds],hi)=>mkBtn(bx0+54+hi*116,rowY[0],108,34,label,col,()=>{
       this.gameData.heatMode=k; try{ localStorage.setItem('bbq_heatmode',k); }catch(e){}
-      _hmBtns.forEach((b,j)=>b.set(j===hi)); hmHint.setText(ds); },13));
-    { const hi=Math.max(0,HM.findIndex(x=>x[0]===this.gameData.heatMode)); _hmBtns.forEach((b,j)=>b.set(j===hi)); hmHint.setText(HM[hi][3]); }
-    // 對手數量
-    const cntHint=rowLbl(rowY[1],'對手數量');
+      _hmBtns.forEach((b,j)=>b.set(j===hi)); hmHint.setText(ds); this._sendSetup(); },13));
+    const _hmShow=()=>{ const hi=Math.max(0,HM.findIndex(x=>x[0]===this.gameData.heatMode)); _hmBtns.forEach((b,j)=>b.set(j===hi)); hmHint.setText(HM[hi][3]); };
+    _hmShow();
+    // 對手數量（單人）／ 人數（連線：只顯示，等待室才能改）
+    const cntHint=rowLbl(rowY[1],this.mpMode?'人數':'對手數量');
     const _cntBtns=[], showCnt=n=>cntHint.setText('共 '+(n+1)+' 人');
-    for(let n=1;n<=8;n++){
+    if(this.mpMode){ cntHint.setText('在等待室調');
+      this._cntTxt=this.add.text(bx0,rowY[1],'',{fontSize:'16px',color:'#fff4d6',fontFamily:FF}).setOrigin(0,0.5).setDepth(6);
+      this._cntShow=()=>{ if(!this._cntTxt||!this._cntTxt.scene) return; const hu=this.participants.filter(p=>p.isPlayer).length, ai=this.participants.length-hu;
+        this._cntTxt.setText('共 '+(hu+ai)+' 人　　👤 真人 '+hu+(ai?'　＋　🤖 AI '+ai:'　（沒有 AI）')); };
+      this._cntShow(); }
+    else for(let n=1;n<=8;n++){
       _cntBtns.push(mkBtn(bx0+18+(n-1)*44,rowY[1],38,34,''+n,0xe0601a,()=>{
         this.gameData.enemyCnt=n; _cntBtns.forEach((b,j)=>b.set(j+1===n)); showCnt(n); this._buildCards(); },16));
     }
-    _cntBtns.forEach((b,j)=>b.set(j+1===(this.gameData.enemyCnt||2))); showCnt(this.gameData.enemyCnt||2);
+    if(!this.mpMode){ _cntBtns.forEach((b,j)=>b.set(j+1===(this.gameData.enemyCnt||2))); showCnt(this.gameData.enemyCnt||2); }
     // AI 難度
     const dfHint=rowLbl(rowY[2],'AI 難度'), DFD=['AI 比較少衝刺','剛剛好','AI 會挑時機圍攻'];
     const _diffColors=[0x3a8a2a,0xe0601a,0xb01a1a];
     const _diffBtns=['🌱 弱','🔥 中','💀 強'].map((dl,di)=>mkBtn(bx0+40+di*90,rowY[2],82,34,dl,_diffColors[di],()=>{
-      this.gameData.aiDiff=di; _diffBtns.forEach((b,j)=>b.set(j===di)); dfHint.setText(DFD[di]); },14));
-    _diffBtns.forEach((b,j)=>b.set(j===(this.gameData.aiDiff??1))); dfHint.setText(DFD[this.gameData.aiDiff??1]);
+      this.gameData.aiDiff=di; _diffBtns.forEach((b,j)=>b.set(j===di)); dfHint.setText(DFD[di]); this._sendSetup(); },14));
+    const _dfShow=()=>{ const di=this.gameData.aiDiff??1; _diffBtns.forEach((b,j)=>b.set(j===di)); dfHint.setText(DFD[di]||''); };
+    _dfShow();
     // 道具頻率
     if(this.gameData.itemRate==null) this.gameData.itemRate=1; // 0=少 1=正常 2=多
     rowLbl(rowY[3],'道具頻率');
     const _irColors=[0x2a5a8a,0x3a7a3a,0xc06a10];
     const _irBtns=['🎁 少','🎁 正常','🎁 多'].map((il,ii)=>mkBtn(bx0+40+ii*90,rowY[3],82,34,il,_irColors[ii],()=>{
-      this.gameData.itemRate=ii; _irBtns.forEach((b,j)=>b.set(j===ii)); },14));
-    _irBtns.forEach((b,j)=>b.set(j===(this.gameData.itemRate??1)));
+      this.gameData.itemRate=ii; _irBtns.forEach((b,j)=>b.set(j===ii)); this._sendSetup(); },14));
+    const _irShow=()=>_irBtns.forEach((b,j)=>b.set(j===(this.gameData.itemRate??1)));
+    _irShow();
+    this._setupShow=()=>{ _hmShow(); _dfShow(); _irShow(); };
+    if(_ro) [..._hmBtns,..._diffBtns,..._irBtns].forEach(b=>{ b.c.disableInteractive(); b.c.setAlpha(0.9); });
 
     // ── 右下：AI 戰術 / 場地組合 / 細調 + 震動 / 開烤 ──
     const RX=636, RW=300, rcx=RX+RW/2, iw=RW-28;
@@ -1573,10 +1589,39 @@ class TeamScene extends Phaser.Scene {
           if(evt.type==='team_confirmed'){
             sock.off('game_event');
             this._launchFromTeamData(evt.teams);
-          }
+          } else if(evt.type==='setup'){ try{ this._applySetup(evt); }catch(e){ console.error('[setup]',e); } }
         });
+        sock.emit('game_event',{type:'setup_req'});
       }
     }
+    if(this.mpMode){ const sock=window.MP&&window.MP.socket;
+      if(sock){
+        // 有人在這個畫面換隊 → 大家的卡片一起換（以前只有自己那邊看得到）
+        const onPl=(players)=>{ if(!this.sys||!this.sys.isActive()) return; let ch=false;
+          (players||[]).forEach(pl=>{ const p=this.participants.find(x=>x.isPlayer&&x.id===pl.id); if(p&&!p.isSelf&&(pl.team||'none')!==(p.team||'none')){ p.team=pl.team||'none'; ch=true; } });
+          if(ch) this._refreshTeamUI(); };
+        sock.on('player_list',onPl);
+        const onReq=isHost?(evt)=>{ if(evt&&evt.type==='setup_req') this._sendSetup(); }:null;
+        if(onReq){ sock.on('game_event',onReq); this._sendSetup(); }
+        this.events.once('shutdown',()=>{ sock.off('player_list',onPl); if(onReq) sock.off('game_event',onReq); });
+      } }
+  }
+
+  // 連線：房主把賽前設定（熱源 / 難度 / 道具 / AI 是哪幾隻、哪一隊）傳給其他人，他們的畫面才會跟房主一樣
+  _sendSetup(){
+    if(!(this.mpMode&&window.MP&&window.MP.isHost&&window.MP.socket)) return;
+    const d=this.gameData, tm={}; this.participants.forEach(p=>{ if(!p.isPlayer) tm[p.id]=p.team||'none'; });
+    window.MP.socket.emit('game_event',{type:'setup',heatMode:d.heatMode||'fire',aiDiff:d.aiDiff??1,itemRate:d.itemRate??1,
+      ai:this.participants.filter(p=>!p.isPlayer).map(p=>p.charKey),tm});
+  }
+  _applySetup(ev){
+    if(!this.mpMode||(window.MP&&window.MP.isHost)||this._starting) return;
+    const d=this.gameData;
+    if(ev.heatMode) d.heatMode=ev.heatMode; if(ev.aiDiff!=null) d.aiDiff=ev.aiDiff; if(ev.itemRate!=null) d.itemRate=ev.itemRate;
+    if(this._setupShow) this._setupShow();
+    if(Array.isArray(ev.ai)){ const hu=this.participants.filter(p=>p.isPlayer);
+      const ai=ev.ai.map((k,i)=>{ const c=CHARS.find(x=>x.key===k)||CHARS[0]; return {id:'ai'+i,name:'AI '+(i+1),charKey:c.key,char:c,team:(ev.tm&&ev.tm['ai'+i])||'none',isPlayer:false}; });
+      this.participants=[...hu,...ai]; if(this._cntShow) this._cntShow(); this._refreshTeamUI(); }
   }
 
   _buildCards(){
@@ -1611,7 +1656,7 @@ class TeamScene extends Phaser.Scene {
     const tag=p=>p.isSelf?'你':(p.name||'').replace(' 👤','');
     this._seenCard=this._seenCard||{};
     const drawCard=(p,x,y,w,h,compact)=>{
-      const tm=p.team||'none', me=!!p.isSelf;
+      const tm=isTeam?(p.team||'none'):'none', me=!!p.isSelf; // 個人制不上隊伍色（以前連線個人制卡片也是紅 / 藍，像有分隊）
       const fill=tm==='blue'?0x0a2a66:tm==='red'?0x6a0a0a:(me?0x5a2a0c:0x24120a);
       const line=tm==='blue'?0x4c9aff:tm==='red'?0xff5050:(me?0xffd23f:0x6a4022);
       const c=this.add.container(x,y).setDepth(10), g=this.add.graphics();
@@ -1646,7 +1691,7 @@ class TeamScene extends Phaser.Scene {
           if(this.mpMode&&p.isSelf&&window.MP&&window.MP.socket){
             window.MP.myTeam=p.team; window.MP.socket.emit('update_team',{team:p.team});
           }
-          this._refreshTeamUI();
+          this._refreshTeamUI(); if(this.mpMode&&!p.isPlayer) this._sendSetup();
         });
         c.on('pointerover',()=>draw(true)); c.on('pointerout',()=>draw(false));
       }
@@ -1901,7 +1946,7 @@ class TeamScene extends Phaser.Scene {
     this.scene.start('Game',{
       char:myChar,
       level:d.level,
-      enemyCnt:d.enemyCnt||2,
+      enemyCnt:this.mpMode?this.participants.filter(p=>!p.isPlayer).length:(d.enemyCnt||2),
       aiDiff:d.aiDiff??1,
       itemRate:d.itemRate??1,
       heatMode:d.heatMode||'fire',
@@ -2629,7 +2674,7 @@ const BBQ_EMOTES=['😂','😡','👍','😭'];
 const BBQ_AWARDS=[['self',2,'🕳 自由落體王',1],['cook',2,'🔥 烤焦王',1],['whiff',4,'💨 空氣拳王',1],['rev',2,'⚔ 記仇王',0],['gh',2,'👻 怨靈',0],['crn',1,'🗡 弒君者',0],['took',9,'🧲 人肉沙包',1],['ko',4,'💀 清場王',0],['hit',8,'🥊 撞人狂',0]];
 class GameScene extends Phaser.Scene {
   constructor(){ super('Game'); }
-  init(data){ this.charData=data.char||this.charData||CHARS[0]; this.levelData=data.level||this.levelData||LEVELS[0]; this.enemyCnt=data.enemyCnt||2; this.aiDiff=data.aiDiff??1; this.itemRate=data.itemRate??1; this.humans=data.humans||[]; this.aiKeys=data.aiKeys||null;
+  init(data){ this.charData=data.char||this.charData||CHARS[0]; this.levelData=data.level||this.levelData||LEVELS[0]; this.enemyCnt=data.enemyCnt??2; this.aiDiff=data.aiDiff??1; this.itemRate=data.itemRate??1; this.humans=data.humans||[]; this.aiKeys=data.aiKeys||null;
     this.netRole=(data.multiplay&&window.MP&&window.MP.enabled&&window.MP.socket)?(window.MP.isHost?'host':'client'):null; // 房主當裁判
     if(this.netRole==='client') this.enemyCnt=0; // 客戶端不自己跑 AI，只顯示房主送來的戰場
      this.aiStyle=data.aiStyle||null; this.heatMode=data.heatMode||(()=>{ try{ return localStorage.getItem('bbq_heatmode')||'fire'; }catch(e){ return 'fire'; } })(); this.multiplay=data.multiplay||false; this.syncTimer=0; this.gameMode=data.gameMode||'individual'; this.playerTeam=data.playerTeam||'none'; this.aiTeams=(data.teams||[]).reduce((m,t)=>{m[t.id]=t.team||'none';return m;},{}); this._teamLabels=null; }
@@ -9861,7 +9906,7 @@ const Lobby = {
 
   adjMax(delta) {
     if (!this._isHost) return;
-    const val = Math.max(1, Math.min(8, this._settings.maxPlayers + delta));
+    const val = Math.max(2, (window.MP.players || []).length, Math.min(8, this._settings.maxPlayers + delta)); // 這是唯一調人數的地方（總人數，真人不夠的位子 AI 補）
     this._settings.maxPlayers = val; window.MP.settings.maxPlayers = val;
     document.getElementById('wr-max-val').textContent = val;
     this._updatePlayerList(window.MP.players || []);
