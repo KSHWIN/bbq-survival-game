@@ -311,6 +311,35 @@ const TITLE_BG = "data:image/webp;base64,UklGRtxRAgBXRUJQVlA4INBRAgBwLgqdASoABgA
 @keyframes ldBob { from{transform:translateY(0) rotate(-2deg)} to{transform:translateY(-8px) rotate(2deg)} }
 @media (max-height:620px) { .ld-tag { display:none; } }
 
+/* ══ 音量小木牌（BBQVol.open）＋ 比賽中 − / ＋ 的提示 ══ */
+.vp { position:fixed; left:0; top:0; right:0; bottom:0; z-index:40; display:none; align-items:center; justify-content:center; box-sizing:border-box; background:rgba(12,4,0,0.62);
+  font-family:'Huninn','Microsoft JhengHei','Noto Sans TC',sans-serif; }
+.vp.open { display:flex; }
+.vp-card { box-sizing:border-box; width:min(400px,92%); padding:14px 22px 16px; color:var(--paper);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 134px, rgba(30,10,0,0.42) 134px 136px, rgba(255,225,180,0.07) 136px 137px),
+    linear-gradient(180deg, #80502a 0%, #6a4020 55%, #573216 100%);
+  border:4px solid var(--ink); border-radius:18px; box-shadow:0 8px 0 #230c03, 0 26px 60px rgba(0,0,0,0.6), inset 0 2px 0 rgba(255,225,180,0.28);
+  animation:wrIn .3s cubic-bezier(.2,1.2,.3,1) both; }
+.vp-card h3 { margin:0 0 6px; font-weight:400; font-size:1.3rem; color:#fff; text-shadow:2px 2px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink), 0 4px 0 var(--ink); }
+.vp-row { display:grid; grid-template-columns:5em minmax(0,1fr) 3.2em; gap:12px; align-items:center; min-height:44px; font-size:1rem; }
+.vp-row b { font-family:'Bungee','Huninn',sans-serif; font-weight:400; font-size:.86rem; color:var(--sun); text-align:right; }
+.vp-row input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:16px; margin:0; padding:0; border-radius:99px; border:3px solid var(--ink); cursor:pointer; box-sizing:border-box;
+  background:linear-gradient(90deg, #ffc22a 0, #ffc22a var(--p,100%), rgba(38,13,2,0.6) var(--p,100%)); }
+.vp-row input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:26px; height:26px; border-radius:50%; background:linear-gradient(180deg,#fff,#f0dcb4); border:3px solid var(--ink); box-shadow:0 3px 0 var(--ink); }
+.vp-row input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%; background:#fff4d6; border:3px solid var(--ink); }
+.vp-row input[type=range]:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+.vp-tip { margin:6px 0 0; font-size:.8rem; color:#ffe2a8; opacity:.85; }
+.vp-tip kbd { display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 4px; margin:0 1px; border-radius:6px; font-family:'Bungee',monospace; font-size:.72rem; color:var(--ink); background:#fff4d6; border:2px solid var(--ink); }
+.vp-foot { display:flex; justify-content:space-between; gap:12px; margin-top:14px; }
+.vp-btn { font-family:inherit; cursor:pointer; padding:7px 16px; border-radius:12px; border:3px solid var(--ink); font-size:1rem; color:var(--ink); white-space:nowrap;
+  background:linear-gradient(180deg,#fff8e6,#f6dfb4); box-shadow:0 4px 0 var(--ink); }
+.vp-btn.go { background:linear-gradient(180deg,#ffe26a,#ffc22a); padding:7px 26px; }
+.vp-btn:active { transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+.vp-btn:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+#vol-hud { position:fixed; left:50%; top:12px; transform:translateX(-50%); z-index:10050; padding:6px 16px; border-radius:999px; pointer-events:none; white-space:nowrap;
+  font:15px/1.3 'Huninn','Microsoft JhengHei',sans-serif; letter-spacing:1px; color:#fff4d6; background:rgba(28,10,2,0.88); border:2px solid #ffc22a; opacity:0; transition:opacity .25s; }
+#vol-hud.show { opacity:1; }
 /* ══ 30 秒上手（前導說明，2026-12）：5 張自動播的卡，跟等待室同一套木牌 ══ */
 .ob { position:fixed; left:0; top:0; right:0; bottom:0; z-index:30; display:none; align-items:center; justify-content:center; box-sizing:border-box;
   background:rgba(12,4,0,0.74); font-family:'Huninn','Microsoft JhengHei','Noto Sans TC',sans-serif; }
@@ -713,6 +742,10 @@ html.bbq-touch .ld-cast i::after { display:none; }
 /* 怎麼玩：窄螢幕每一條規則改成「標題 + 往後縮排的一段字」（原本是 flex，按鍵圖示會把一句話切成好幾欄）*/
 html.bbq-touch .ld-how { box-sizing:border-box; width:min(640px,94%); max-height:calc(100% - 16px); padding:14px 14px 12px; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
 html.bbq-touch .ld-how h2 { margin-bottom:8px; font-size:1.3rem; }
+html.bbq-touch .vp-row { min-height:48px; } html.bbq-touch .vp-row input[type=range] { height:20px; }
+html.bbq-touch .vp-row input[type=range]::-webkit-slider-thumb { width:34px; height:34px; }
+html.bbq-touch .vp-btn { min-height:42px; }
+html.bbq-touch .vp-card { max-height:calc(100% - 10px); overflow-y:auto; padding:10px 18px 12px; }
 html.bbq-touch .ob { padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
 html.bbq-touch .ob-card { max-height:calc(100% - 10px); -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
 html.bbq-touch .ob-btn { min-height:40px; } html.bbq-touch .ob-skip { height:36px; padding:0 14px; }
@@ -804,7 +837,7 @@ html.bbq-touch .wr-invite { min-height:44px; }
         <button onclick="Lobby.showOb()">📖 怎麼玩</button>
         <button onclick="openAnimModal()">🎬 烤肉動畫</button>
         <button onclick="window.open('changelog.html','_blank')">📋 更新日誌</button>
-        <button class="bgm-btn" onclick="BBQMusic.toggle()">🎵 音樂：開</button>
+        <button class="vol-btn" onclick="BBQVol.open()">🔊 音量</button>
       </div>
     </div>
     <div class="ld-cast" id="ld-cast"></div>
@@ -820,7 +853,7 @@ html.bbq-touch .wr-invite { min-height:44px; }
       <div><b>⚡ 大絕</b>搶場上的能量球，吃滿 3 顆按 <kbd>D</kbd> 放大絕</div>
       <div><b>🎁 變數</b>道具和場地事件會隨機出現，看到提示就閃或去搶</div>
       <div class="lobby-keys tc-only">🕹 左邊搖桿移動　<kbd>A</kbd> 衝撞　<kbd>S</kbd> 技能　<kbd>D</kbd> 大絕　😀 表情</div>
-      <div class="lobby-keys pc-only"><kbd>←↑↓→</kbd> 移動　<kbd>A</kbd> 推擠　<kbd>S</kbd> 技能　<kbd>D</kbd> 大絕　<kbd>1</kbd>–<kbd>4</kbd> 表情　<kbd>H</kbd> 說明</div>
+      <div class="lobby-keys pc-only"><kbd>←↑↓→</kbd> 移動　<kbd>A</kbd> 推擠　<kbd>S</kbd> 技能　<kbd>D</kbd> 大絕　<kbd>1</kbd>–<kbd>4</kbd> 表情　<kbd>H</kbd> 說明　<kbd>−</kbd><kbd>+</kbd> 音量</div>
     </div>
     <button class="ld-btn ld-host" onclick="Lobby.toggleHow(false)">知道了！</button>
     </div>
@@ -875,6 +908,7 @@ html.bbq-touch .wr-invite { min-height:44px; }
         <div class="wr-ticket" id="wr-ticket" title="點一下複製房號" onclick="Lobby.copyCode()">
           <span class="wr-ticket-lbl">房號</span><span class="wr-code" id="wr-room-code">------</span><span class="wr-ticket-cp" aria-hidden="true">📋</span>
         </div>
+        <button class="wr-leave vol-btn" id="wr-vol-btn" data-short="1" title="音量" aria-label="音量" onclick="BBQVol.open()">🔊</button>
         <button class="wr-leave wr-howbtn" id="wr-how-btn" title="30 秒看懂怎麼玩" onclick="Lobby.showOb()">📖 怎麼玩</button>
         <button class="wr-leave" id="wr-leave-btn" title="離開房間" aria-label="離開房間" onclick="Lobby.leaveRoom(this)">✕</button>
       </div>
@@ -931,6 +965,62 @@ html.bbq-touch .wr-invite { min-height:44px; }
 // menu = 後院烤肉鄉村搖擺：G 大調 100 BPM、搖擺八分音符、滑音主旋律、電鋼琴、班鳩琴撥弦（第二遍加三度和聲）
 // game = 烤盤大亂鬥：E 小調 148 BPM、四拍大鼓、八度迪斯可貝斯、反拍和弦、方波主旋律＋回音；最後 20 秒加速＋琶音（setIntensity(1)）
 // 瀏覽器規定：第一次點擊 / 按鍵之後才能出聲（unlock）。開關存在 localStorage bbq_music。
+// ── 音量控制 BBQVol（2026-12）：總音量 all / 音樂 bgm / 音效 sfx，各 0–1，存 localStorage bbq_vol ──
+// 音效：每個 AudioContext 的聲音都先進 BBQVol.out(ac) 這個總開關再出去；音樂：BBQMusic 的 master = VOL × g('bgm')
+// 滑桿 → 實際音量用平方（50% 聽起來差不多一半）。比賽中按 − / ＋ 調總音量（右上跳一下數字）。
+window.BBQVol=(function(){
+  const V={all:1,bgm:1,sfx:1}, KS=['all','bgm','sfx']; let acs=[];
+  try{ const o=JSON.parse(localStorage.getItem('bbq_vol')||'null'); if(o) KS.forEach(k=>{ if(typeof o[k]==='number'&&o[k]>=0&&o[k]<=1) V[k]=o[k]; }); }catch(e){}
+  V.g=function(k){ return V.all*V.all*V[k]*V[k]; };
+  V.out=function(ac){ if(!ac) return null;
+    if(!ac._bbqOut){ try{ const g=ac.createGain(); g.gain.value=V.g('sfx'); g.connect(ac.destination); ac._bbqOut=g; acs.push(ac); }catch(e){ return ac.destination; } }
+    return ac._bbqOut; };
+  V.apply=function(){ acs=acs.filter(ac=>ac.state!=='closed');
+    acs.forEach(ac=>{ try{ ac._bbqOut.gain.setTargetAtTime(V.g('sfx'),ac.currentTime,0.03); }catch(e){} });
+    if(window.BBQMusic&&BBQMusic._vol) BBQMusic._vol(); V._btn(); };
+  V.set=function(k,v){ if(KS.indexOf(k)<0) return; V[k]=Math.max(0,Math.min(1,Math.round(v*100)/100));
+    try{ localStorage.setItem('bbq_vol',JSON.stringify({all:V.all,bgm:V.bgm,sfx:V.sfx})); }catch(e){}
+    V.apply(); V._sync(); };
+  V._btn=function(){ document.querySelectorAll('.vol-btn').forEach(e=>{ e.textContent=(V.all>0?'🔊':'🔇')+(e.dataset.short?'':' 音量'); }); };
+  V.blip=function(){ // 試聽：拉完滑桿放開時「咚」一聲
+    try{ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; if(!V._tac) V._tac=new AC(); const ac=V._tac; if(ac.state==='suspended') ac.resume();
+      const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(); o.type='square'; o.frequency.setValueAtTime(520,t); o.frequency.exponentialRampToValueAtTime(170,t+0.13);
+      g.gain.setValueAtTime(0.2,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.17); o.connect(g); g.connect(V.out(ac)); o.start(t); o.stop(t+0.19); }catch(e){} };
+  // 設定小木牌（首頁 / 等待室的「🔊 音量」）
+  V._sync=function(){ const el=document.getElementById('vp'); if(!el) return;
+    KS.forEach(k=>{ const r=el.querySelector('input[data-k="'+k+'"]'), p=Math.round(V[k]*100); if(r){ if(document.activeElement!==r||+r.value!==p) r.value=p; r.style.setProperty('--p',p+'%'); }
+      const n=el.querySelector('b[data-k="'+k+'"]'); if(n) n.textContent=p+'%'; }); };
+  V.open=function(){ const host=document.getElementById('lobby-overlay'); if(!host) return;
+    let el=document.getElementById('vp');
+    if(!el){ el=document.createElement('div'); el.id='vp'; el.className='vp'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','音量');
+      const row=(k,lb)=>'<label class="vp-row"><span>'+lb+'</span><input type="range" min="0" max="100" step="5" data-k="'+k+'" aria-label="'+lb+'"><b data-k="'+k+'"></b></label>';
+      el.innerHTML='<div class="vp-card"><h3>🔊 音量</h3>'+row('all','總音量')+row('bgm','🎵 音樂')+row('sfx','💥 音效')+
+        '<p class="vp-tip pc-only">比賽中按 <kbd>−</kbd> <kbd>+</kbd> 也能調總音量</p>'+
+        '<div class="vp-foot"><button class="vp-btn bgm-btn" type="button">🎵 音樂：開</button><button class="vp-btn go" type="button" data-x="1">好了</button></div></div>';
+      host.appendChild(el);
+      el.addEventListener('click',e=>{ if(e.target===el||e.target.dataset.x) V.close(); });
+      el.querySelector('.bgm-btn').addEventListener('click',()=>{ if(window.BBQMusic) BBQMusic.toggle(); });
+      el.querySelectorAll('input[type=range]').forEach(r=>{ const k=r.dataset.k;
+        r.addEventListener('input',()=>{ V.set(k,(+r.value)/100); if(k==='bgm'&&+r.value>0&&window.BBQMusic&&!BBQMusic.on) BBQMusic.toggle(); else if(window.BBQMusic) BBQMusic.unlock(); });
+        r.addEventListener('change',()=>{ if(k!=='bgm') V.blip(); });
+        r.addEventListener('keydown',e=>{ if(e.key!=='Escape') e.stopPropagation(); }); });
+      document.addEventListener('keydown',e=>{ if(!el.classList.contains('open')) return; if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); V.close(); } },true);
+    }
+    if(window.BBQMusic) BBQMusic._btn();
+    el.classList.add('open'); V._sync(); };
+  V.close=function(){ const el=document.getElementById('vp'); if(el) el.classList.remove('open'); };
+  // 比賽中（哪裡都行）：− / ＋ 調總音量，上面跳一下
+  V.hud=function(){ let h=document.getElementById('vol-hud'); if(!h){ h=document.createElement('div'); h.id='vol-hud'; document.body.appendChild(h); }
+    const n=Math.round(V.all*10); h.textContent=(V.all>0?'🔊 ':'🔇 ')+'▮'.repeat(n)+'▯'.repeat(10-n)+'　'+Math.round(V.all*100)+'%';
+    h.classList.add('show'); clearTimeout(V._hudT); V._hudT=setTimeout(()=>h.classList.remove('show'),1300); };
+  window.addEventListener('keydown',e=>{ const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT')) return;
+    if(e.ctrlKey||e.metaKey||e.altKey) return; const c=e.code; let d=0;
+    if(c==='Minus'||c==='NumpadSubtract') d=-0.1; else if(c==='Equal'||c==='NumpadAdd') d=0.1; else return;
+    V.set('all',Math.round((V.all+d)*10)/10); V.hud(); if(d>0||V.all>0) V.blip(); });
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>V._btn()); else V._btn();
+  return V;
+})();
+
 window.BBQMusic=(function(){
   const VOL=0.22; // 音樂比音效小聲（撞擊音效要聽得到）
   let _ls=null; try{ _ls=localStorage.getItem('bbq_music'); }catch(e){}
@@ -1084,14 +1174,15 @@ window.BBQMusic=(function(){
   M.setIntensity=function(v){ M.int=v?1:0; };
   M.unlock=function(){
     if(!M.ac){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; try{ M.ac=new AC(); }catch(e){ return; }
-      M.ch=chain(M.ac); M.ch.master.gain.value=M.on?VOL:0; M._iv=setInterval(tick,40); }
+      M.ch=chain(M.ac); M.ch.master.gain.value=M.on?VOL*BBQVol.g('bgm'):0; M._iv=setInterval(tick,40); }
     if(M.ac.state==='suspended'&&!M._held&&!document.hidden) M.ac.resume().then(sync).catch(()=>{});
     else sync();
   };
   M.hold=function(on){ M._held=!!on; if(!M.ac) return; if(on) M.ac.suspend().catch(()=>{}); else M.ac.resume().then(sync).catch(()=>{}); }; // 看烤肉動畫時暫停
   M.toggle=function(){ M.on=!M.on; try{ localStorage.setItem('bbq_music',M.on?'1':'0'); }catch(e){}
-    if(M.ch){ const n=M.ac.currentTime; M.ch.master.gain.cancelScheduledValues(n); M.ch.master.gain.setTargetAtTime(M.on?VOL:0,n,0.08); }
+    M._vol(0.08);
     M._btn(); M.unlock(); return M.on; };
+  M._vol=function(tc){ if(M.ch){ const n=M.ac.currentTime; M.ch.master.gain.cancelScheduledValues(n); M.ch.master.gain.setTargetAtTime(M.on?VOL*BBQVol.g('bgm'):0,n,tc||0.05); } }; // 音量滑桿 / 開關共用
   M._btn=function(){ document.querySelectorAll('.bgm-btn').forEach(e=>{ e.textContent=M.on?'🎵 音樂：開':'🔇 音樂：關'; }); };
   M._render=async function(name,sec,hot){ // 測試用：離線算出整段音樂的音量
     const ac=new OfflineAudioContext(2,Math.floor(44100*sec),44100), ch=chain(ac); ch.master.gain.value=VOL;
@@ -4263,7 +4354,7 @@ class GameScene extends Phaser.Scene {
     const ac=this.ac; if(ac){ try{ const t=ac.currentTime,o=ac.createOscillator(),gn=ac.createGain();
       o.type='sine'; o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(55,t+0.09);
       gn.gain.setValueAtTime(0.28*(0.6+pw*0.4),t); gn.gain.exponentialRampToValueAtTime(0.001,t+0.11);
-      o.connect(gn); gn.connect(ac.destination); o.start(t); o.stop(t+0.12); }catch(err){} }
+      o.connect(gn); gn.connect(BBQVol.out(ac)); o.start(t); o.stop(t+0.12); }catch(err){} }
   }
   // 燃燒：站在火裡會「慢慢燒起來」——火舌越來越多、冒煙、畫面邊框泛紅（不是整個畫面紅）
   _updateBurn(dt){
@@ -5028,7 +5119,7 @@ class GameScene extends Phaser.Scene {
     const backOut=x=>{ const c1=1.9, c3=c1+1; return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2); };
     const beep=(f,dur,vol)=>{ try{ const ac=this.ac; if(!ac) return; const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime;
       o.type='triangle'; o.frequency.setValueAtTime(f,t); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol||0.22,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+dur+0.03); }catch(e){} };
+      o.connect(g); g.connect(BBQVol.out(ac)); o.start(t); o.stop(t+dur+0.03); }catch(e){} };
     const start=()=>{ if(started) return; started=true; this._introOpen=false; this.time.paused=false; this.tweens.resumeAll(); };
     const done=()=>{ start(); [dim,ring,txt].forEach(o=>{ try{ if(o.scene) o.destroy(); }catch(e){} }); };
     const frame=()=>{
@@ -5314,14 +5405,14 @@ class GameScene extends Phaser.Scene {
       const o=ac.createOscillator(), g=ac.createGain();
       o.type='sine'; o.frequency.setValueAtTime(170,now); o.frequency.exponentialRampToValueAtTime(45,now+0.14);
       g.gain.setValueAtTime(0.42*v,now); g.gain.exponentialRampToValueAtTime(0.001,now+0.16);
-      o.connect(g); g.connect(ac.destination); o.start(now); o.stop(now+0.17);
+      o.connect(g); g.connect(BBQVol.out(ac)); o.start(now); o.stop(now+0.17);
       // 短促「啪」（低通雜訊）
       const len=Math.floor(ac.sampleRate*0.05), buf=ac.createBuffer(1,len,ac.sampleRate), d=buf.getChannelData(0);
       for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
       const s=ac.createBufferSource(), f=ac.createBiquadFilter(), g2=ac.createGain();
       f.type='lowpass'; f.frequency.value=1600+pw*600;
       g2.gain.value=0.30*v;
-      s.buffer=buf; s.connect(f); f.connect(g2); g2.connect(ac.destination); s.start(now);
+      s.buffer=buf; s.connect(f); f.connect(g2); g2.connect(BBQVol.out(ac)); s.start(now);
     }catch(e){}
   }
 
@@ -5382,7 +5473,7 @@ class GameScene extends Phaser.Scene {
       o.type='sawtooth'; o.frequency.setValueAtTime(95,t); o.frequency.linearRampToValueAtTime(70,t+0.6);
       l.frequency.value=11; lg.gain.value=12; l.connect(lg); lg.connect(o.frequency);
       g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.22,t+0.08); g.gain.exponentialRampToValueAtTime(0.001,t+0.7);
-      o.connect(g); g.connect(ac.destination); o.start(t); l.start(t); o.stop(t+0.72); l.stop(t+0.72); }catch(e){} } // 低吼
+      o.connect(g); g.connect(BBQVol.out(ac)); o.start(t); l.start(t); o.stop(t+0.72); l.stop(t+0.72); }catch(e){} } // 低吼
   }
   _updateFork(dt){
     const f=this.fork; f.timer+=dt;
@@ -5509,7 +5600,7 @@ class GameScene extends Phaser.Scene {
       wave=wave||'sine'; vol=vol||0.18;
       const o=ac.createOscillator(),g=ac.createGain();
       o.type=wave; o.frequency.value=freq;
-      o.connect(g); g.connect(ac.destination);
+      o.connect(g); g.connect(BBQVol.out(ac));
       g.gain.setValueAtTime(vol,now); g.gain.exponentialRampToValueAtTime(0.001,now+dur);
       o.start(now); o.stop(now+dur);
     };
@@ -5517,14 +5608,14 @@ class GameScene extends Phaser.Scene {
     if(type==='foil'){ // 撿到鋁箔：嘩啦的銀色上滑音
       [880,1175,1568,2093].forEach((fr,i)=>setTimeout(()=>{ if(this.ac) mk(fr,0.28,0.09,'triangle'); },i*55));
       try{ const sz=Math.floor(ac.sampleRate*0.35),buf=ac.createBuffer(1,sz,ac.sampleRate),d=buf.getChannelData(0); for(let i=0;i<sz;i++) d[i]=(Math.random()*2-1)*(1-i/sz)*0.12;
-        const sN=ac.createBufferSource(),hf=ac.createBiquadFilter(); hf.type='highpass'; hf.frequency.value=4000; sN.buffer=buf; sN.connect(hf); hf.connect(ac.destination); sN.start(now); }catch(e){}
+        const sN=ac.createBufferSource(),hf=ac.createBiquadFilter(); hf.type='highpass'; hf.frequency.value=4000; sN.buffer=buf; sN.connect(hf); hf.connect(BBQVol.out(ac)); sN.start(now); }catch(e){}
       return; }
     if(type==='clang'){ // 反彈：金屬「叮──」
       [[1320,0.5,0.11],[1980,0.35,0.06],[2640,0.22,0.04],[660,0.18,0.08]].forEach(([fr,du,vo])=>mk(fr,du,vo,'triangle')); mk(3960,0.12,0.03,'square');
       return; }
     if(type==='push'){
       const o=ac.createOscillator(),g=ac.createGain();
-      o.type='sawtooth'; o.connect(g); g.connect(ac.destination);
+      o.type='sawtooth'; o.connect(g); g.connect(BBQVol.out(ac));
       o.frequency.setValueAtTime(280,now); o.frequency.exponentialRampToValueAtTime(70,now+0.15);
       g.gain.setValueAtTime(0.22,now); g.gain.exponentialRampToValueAtTime(0.001,now+0.15);
       o.start(now); o.stop(now+0.15);
@@ -5534,7 +5625,7 @@ class GameScene extends Phaser.Scene {
         for(let i=0;i<sz;i++) d[i]=(Math.random()*2-1)*0.1;
         const s=ac.createBufferSource(),f=ac.createBiquadFilter();
         f.type='bandpass'; f.frequency.value=3000; f.Q.value=0.7;
-        s.buffer=buf; s.connect(f); f.connect(ac.destination); s.start();
+        s.buffer=buf; s.connect(f); f.connect(BBQVol.out(ac)); s.start();
       }catch(e){}
     } else if(type==='good'){
       [440,554,659].forEach((fr,i)=>setTimeout(()=>mk(fr,0.2,0.16),i*80));
@@ -6071,7 +6162,7 @@ class GameScene extends Phaser.Scene {
         osc.frequency.exponentialRampToValueAtTime(880,this.ac.currentTime+0.25);
         g.gain.setValueAtTime(0.35,this.ac.currentTime);
         g.gain.exponentialRampToValueAtTime(0.001,this.ac.currentTime+0.4);
-        osc.connect(g); g.connect(this.ac.destination);
+        osc.connect(g); g.connect(BBQVol.out(this.ac));
         osc.start(); osc.stop(this.ac.currentTime+0.4);
       }
       // 彈出文字
@@ -6674,7 +6765,7 @@ class GameScene extends Phaser.Scene {
         if(this.ac){const g=this.ac.createGain(),o=this.ac.createOscillator();o.type='triangle';
           o.frequency.value=660;g.gain.setValueAtTime(0.18,this.ac.currentTime);
           g.gain.exponentialRampToValueAtTime(0.001,this.ac.currentTime+0.3);
-          o.connect(g);g.connect(this.ac.destination);o.start();o.stop(this.ac.currentTime+0.3);}
+          o.connect(g);g.connect(BBQVol.out(this.ac));o.start();o.stop(this.ac.currentTime+0.3);}
       }
     } else {
       ae.goldenZone=Math.max(0,ae.goldenZone-dt);
