@@ -848,7 +848,7 @@ html.bbq-touch .wr-invite { min-height:44px; }
       <div><b>🎯 目標</b>拿最高分！把人往外撞 +0.5、推出局 +3、復仇 +2、擊落 👑 第一名再 +2、活到最後 +3；最後 10 秒分數 ×2（每人 3 條命）</div>
       <div><b>💥 互推</b>按 <kbd>A</kbd> 衝撞，把對手撞出烤盤邊緣</div>
       <div><b>⛔ 出局</b>掉出烤盤（被推出去、踩進破洞）或熟度到 100%</div>
-      <div><b>🌡 熟度</b>站在火裡、待太久、被別人撞都會變熟；撞別人、推掉對手、站進 ❄ 冷卻圈可以降溫</div>
+      <div><b>🌡 熟度</b>站在火裡、待太久、被別人撞都會變熟；撞別人、推掉對手、撿 🧊 冰塊可以降溫</div>
       <div><b>💥 推飛</b>越熟的人越容易被推飛——先把對手撞熱，再一口氣推出去</div>
       <div><b>⚡ 大絕</b>搶場上的能量球，吃滿 3 顆按 <kbd>D</kbd> 放大絕</div>
       <div><b>🎁 變數</b>道具和場地事件會隨機出現，看到提示就閃或去搶</div>
@@ -1318,7 +1318,7 @@ const FX_LIST=[
   // 規則（實驗）：可關掉跟舊規則比較
   {k:'heatXfer',    n:'🌡 撞人傳熱',   d:'你 -5%、對手 +10%', t:'撞中對手時把熱傳給他：你熟度 -5%，對手 +10%。先把對手撞熱，比較好推飛。'},
   {k:'passiveHeat', n:'⏱ 待著會熟',   d:'每秒自然 +0.7%',    t:'不管站在哪裡，熟度每秒自然 +0.7%。一直躲也會慢慢熟，逼大家行動。'},
-  {k:'coolZone',    n:'❄ 冷卻圈',     d:'唯一降溫點，會移動', t:'烤盤上唯一會降溫的圈（每秒 -4%），每 10 秒換位置，換之前會用虛線圈預告。大家都會去搶。'},
+  {k:'coolZone',    n:'❄ 冷卻圈',     d:'站進去降溫，會移動', t:'烤盤上多一個會降溫的圈（每秒 -4%），每 10 秒換位置，換之前會用虛線圈預告。預設關（畫面比較乾淨）。'},
   {k:'heatKnock',   n:'💥 越熟飛越遠', d:'越熟被推得越遠',     t:'被推飛的距離看自己的熟度：0% 只飛 0.55 倍，100% 飛 2.55 倍。'},
   {k:'heatPower',   n:'🔥 越熟推越大力', d:'自己越熟推力越大', t:'自己熟度越高，推別人的力量越大（最多 2 倍）。跟「撞人傳熱」會互相抵銷，預設關閉。'},
   {k:'clash',       n:'⚔ 對撞比推力', d:'正面互撞：推力大的贏', t:'你衝刺撞上正在衝過來的對手時比推力（💪 數字）：大的把對方撞飛，小的被彈開，差不多就兩邊一起彈開。'},
@@ -1327,10 +1327,10 @@ const FX_LIST=[
   {k:'ultOrb',      n:'⚡ 大絕能量球', d:'吃 3 顆才能放大絕', t:'開局大絕是空的。場上每 7 秒冒出一顆能量球，吃 1 顆 +1 格，集滿 3 格才能按 D 發動。AI 也會搶，而且 AI 集滿會放大絕（紫色光環 → 紅圈蓄力 → 範圍爆炸），看到紅圈快閃開。'},
   {k:'ultStart',    n:'⚡ 開局送一發大絕', d:'開局大絕就是滿的', t:'勾選：開局大絕就是滿的，可以馬上按 D；用掉之後再靠能量球集滿。不勾：開局是空的，要先吃能量球集滿 3 格。'},
 ];
-const FX_OFF_DEFAULT=['oilFire','heatPower','ultStart','soy','lemon','skewer']; // 出局復活改為預設開（模擬：一定打滿 60 秒、領先換手變 2 倍） // 預設關閉：撞到出油（畫面容易亂）、越熟推越大力（跟傳熱規則互相打架）
+const FX_OFF_DEFAULT=['oilFire','heatPower','ultStart','soy','lemon','skewer','coolZone']; // 冷卻圈 2026-12 改預設關（沒什麼人去站、畫面多一個圈） // 出局復活改為預設開（模擬：一定打滿 60 秒、領先換手變 2 倍） // 預設關閉：撞到出油（畫面容易亂）、越熟推越大力（跟傳熱規則互相打架）
 function bbqFx(){
   const d={}; FX_LIST.forEach(f=>d[f.k]=!FX_OFF_DEFAULT.includes(f.k));
-  try{ const sv=JSON.parse(localStorage.getItem('bbq_fx_v3')||'{}'); if(!sv._ev2){ ['soy','lemon','skewer','oilFire'].forEach(k=>delete sv[k]); } return Object.assign(d, sv, {_ev2:1}); }catch(e){ return d; }
+  try{ const sv=JSON.parse(localStorage.getItem('bbq_fx_v3')||'{}'); if(!sv._ev2){ ['soy','lemon','skewer','oilFire'].forEach(k=>delete sv[k]); } if(!sv._ev3){ delete sv.coolZone; } return Object.assign(d, sv, {_ev2:1,_ev3:1}); }catch(e){ return d; }
 }
 // 場地效果一鍵組合（賽前設定右下角點一下換；面板底下也有）
 const FX_PRESETS=[
@@ -1340,10 +1340,10 @@ const FX_PRESETS=[
   ['chaos','🌪 大亂鬥',   '所有事件全開，畫面很亂很好笑'],
 ];
 const FX_PRESET_ON={
-  easy:['fire','items','iceDrop','shrink','heatXfer','passiveHeat','coolZone','heatKnock','respawn','ultOrb','ultStart'],
+  easy:['fire','items','iceDrop','shrink','heatXfer','passiveHeat','heatKnock','respawn','ultOrb','ultStart'],
   push:['items','shrink','heatXfer','passiveHeat','heatKnock','clash','respawn','ultOrb'],
 };
-function bbqFxPreset(id){ const o={_ev2:1};
+function bbqFxPreset(id){ const o={_ev2:1,_ev3:1};
   FX_LIST.forEach(f=>{ o[f.k]= id==='chaos'? f.k!=='heatPower' : FX_PRESET_ON[id]? FX_PRESET_ON[id].includes(f.k) : !FX_OFF_DEFAULT.includes(f.k); });
   return o; }
 function bbqFxWhich(fx){ const p=FX_PRESETS.find(([id])=>{ const o=bbqFxPreset(id); return FX_LIST.every(f=>!!fx[f.k]===o[f.k]); }); return p?p[0]:null; }
@@ -5256,7 +5256,7 @@ class GameScene extends Phaser.Scene {
       ['warn','預警圈（虛線、閃爍）','等一下這裡會出事，先離開'],
       ['item','道具（圓圈裡的圖示）','走過去就會撿起來'],
       ['hole','破洞／外圈崩塌','掉下去直接出局'],
-      ['cool','❄ 冷卻圈','站進去會降溫，每 10 秒換位置'],
+      (this.fx&&this.fx.coolZone)?['cool','❄ 冷卻圈','站進去會降溫，每 10 秒換位置']:['cool','❄ 怎麼降溫','撿 🧊 冰塊、撞到人、把人撞下去'],
       (this.fx&&this.fx.ultOrb)?['orb','⚡ 大絕能量球','吃滿 3 顆就能按 D 放大絕']:['gold','黃金熟度 50–80%','移動變快、大絕自動充能'],
     ];
     legend.forEach(([kind,name,desc],i)=>{
@@ -10080,7 +10080,7 @@ const Lobby = {
     { k: '熟度', art: 'heat', h: '越熟飛越遠，100% 出局', li: [
       ['🔥', '站在<b>火圈</b>裡、<b>站著不動</b>、被撞，都會變熟'],
       ['🎯', '70% 以上頭上有靶：很好推，擊落他<b>再 +2</b>'],
-      ['❄', '降溫：冷卻圈、冰塊，或<b>把別人撞下去</b>'] ] },
+      ['❄', '降溫：撿 🧊 冰塊、撞別人，或<b>把別人撞下去</b>'] ] },
     { k: '招式', art: 'moves', h: 'S 技能、D 大絕、撿道具', li: [
       ['✨', '<kbd>S</kbd> 技能<b>每隻角色不一樣</b>，冷卻好就用'],
       ['⚡', '能量球撿 <b>3 顆</b> → 按 <kbd>D</kbd> 放大絕'],
