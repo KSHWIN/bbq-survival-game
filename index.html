@@ -4668,13 +4668,14 @@ class GameScene extends Phaser.Scene {
       this._netKeepAlive();
     } else {
       s.on('game_end',(d)=>{ if(this._netEnding||!this.sys||!this.sys.isActive()) return; this._netEnding=true; this._netBoard=d&&d.board||null; this.statusTxt.setText('時間到！'); this.endGame(true,true); });
-      s.on('snap',(sn)=>{ this._snap=sn; this._snapAt=performance.now(); if(sn.ev) sn.ev.forEach(ev=>{ try{ if(ev.k==='b') this._banner(ev.t,ev.d); else if(ev.k==='f') this._pushFeed(ev.m,ev.c); else if(ev.k==='h') this._netHit(ev); else if(ev.k==='sk') this._netSkillEv(ev); else if(ev.k==='rs') this._netRs(ev); else if(ev.k==='o') this._netOut(ev); else if(ev.k==='em'){ if(ev.id!==window.MP.myId){ this._emoteShow(ev.id,ev.n); if(!/^a\d+$/.test(String(ev.id))) this.playSound('emote'); } } }catch(err){ console.error('[net ev]',err); } }); });
+      s.on('snap',(sn)=>{ this._snap=sn; this._snapAt=performance.now(); if(sn.ev) sn.ev.forEach(ev=>{ try{ if(ev.k==='b') this._banner(ev.t,ev.d); else if(ev.k==='f') this._pushFeed(ev.m,ev.c); else if(ev.k==='h') this._netHit(ev); else if(ev.k==='sk') this._netSkillEv(ev); else if(ev.k==='rs') this._netRs(ev); else if(ev.k==='o') this._netOut(ev); else if(ev.k==='pk') this._netPk(ev); else if(ev.k==='ib') this._netIb(ev); else if(ev.k==='sp') this._sauceBottleFx(ev.x,ev.y,ev.tx,ev.ty); else if(ev.k==='pp'){ this._pepperBurst(ev.x,ev.y); if(this._skillRing) this._skillRing(ev.x,ev.y,140,0x9acd32,520); } else if(ev.k==='em'){ if(ev.id!==window.MP.myId){ this._emoteShow(ev.id,ev.n); if(!/^a\d+$/.test(String(ev.id))) this.playSound('emote'); } } }catch(err){ console.error('[net ev]',err); } }); });
       s.on('host_left',()=>{ this._banner('😢 房主離線了','這局無法繼續，2 秒後回到大廳');
         this.time.delayedCall(2000,()=>{ const ov=document.getElementById('lobby-overlay'); if(ov){ ov.classList.remove('hidden'); if(typeof Lobby!=='undefined') Lobby.showLanding(); }
           window.setTimeout(()=>{ if(gameInstance){ gameInstance.destroy(true); gameInstance=null; } },16); }); });
       this._netPush=false; this._netSkill=false; this._netUlt=false;
       this._inSeq=0; this._seqT={}; this._hist=[]; this._corr={x:0,y:0}; this._dashLock=0; this._snapAt=performance.now();
       this.input.keyboard.on('keydown-A',()=>{ this._netPush=true;
+        if(this._netWasA&&!this._netGhost&&this._myBuff(4,this._meEn)){ this._myBuffEnd(4); this.showPop('🍶 醬油灘！'); return; } // 手上有醬油：A = 往前丟（不衝），跟房主一樣
         // 本地先衝（不等房主），但冷卻中、被醬油黏住、鬼魂時不衝，免得衝出去又被拉回來
         if(this.time.now>=this._dashLock&&!this._netStuck&&!this._netGhost&&!this._netStun){ const _D=Math.round(BBQ_T.dash*((this.charData&&this.charData.speed)||110)/155), _ls=[]; Object.keys(this._netEnts||{}).forEach(id=>{ const r=this._netEnts[id]; if(r.ok) _ls.push(r); });
           this._ldDir=this._aimPick(this.p.x,this.p.y,this.lastDir.x,this.lastDir.y,_D+BBQ_T.hitR,_ls); this._localDashMax=_D; this._localDashGone=0; this._localDash=1; this._dashLock=this.time.now+1200; this.playSound('push'); } });
@@ -4726,7 +4727,7 @@ class GameScene extends Phaser.Scene {
   // ── 房主：遠端玩家的移動與衝撞 ──
   _remoteControl(e,dt){
     const inp=e.inp||{}, ch=CHARS.find(c=>c.key===e.ck)||{}, now=this.time.now;
-    const sp=(ch.speed||110)/60*(e._zoneMul||1)*((e._pepSlowUntil||0)>now?0.5:1); // 被辣氣嗆到：慢一半
+    const sp=(ch.speed||110)/60*(e._zoneMul||1)*((e._pepSlowUntil||0)>now?0.5:1)*((e.activeEffects&&e.activeEffects.iceBoost>0)?1.9:1); // 被辣氣嗆到：慢一半；冰塊：超加速（跟房主一樣）
     let dx=(inp.r?1:0)-(inp.l?1:0), dy=(inp.d?1:0)-(inp.u?1:0); if(dx&&dy){ dx*=0.707; dy*=0.707; }
     if(dx||dy){ e._ldx=dx; e._ldy=dy; }
     e.chargeTimer=99; e._pushCD=Math.max(0,(e._pushCD||0)-dt);
@@ -4736,6 +4737,7 @@ class GameScene extends Phaser.Scene {
       if(fresh&&now>=(e._skReady||0)&&!(e._ultWind>0)){ try{ this._remoteSkill(e,this.enemies.indexOf(e)); }catch(err){ console.error('[remote skill]',err); }
         if((e._lockUntil||0)>now){ _lock(); return; } } }
     // 衝撞（2026-12 修）：以前 ① 只有按下去那一格判定（貼著才撞得到）② 往正上 / 正下衝會歪成 45° ③ 每隻都衝 119px ④ 無敵時不能衝（客戶端卻先衝了 → 被拉回）
+    if(inp.push&&e.activeEffects&&e.activeEffects.sauceCharge>0){ inp.push=false; this._rSauce(e); } // 手上有醬油：A = 往前丟（跟房主一樣），不衝
     if(inp.push){ inp.push=false; if(e._pushCD<=0&&!e._inHot){ e._pushCD=BBQ_T.dashCD; const _D=Math.round(BBQ_T.dash*(ch.speed||110)/155); let _lx=e._ldx||0, _ly=e._ldy||0; if(!_lx&&!_ly) _lx=1;
         const _ad=this._aimAssist(e.x,e.y,_lx,_ly,_D+BBQ_T.hitR,e); e._ddx=_ad.x; e._ddy=_ad.y; e._dashMax=_D; e._dashGone=0; e._dashT=1; e.pushTimer=0; } }
     if(inp.ult){ inp.ult=false; if((e.ultCharge||0)>=3&&!(e._ultWind>0)&&!(e._ghostT>0)&&!e.isGhost) this._aiUltStart(e,0.6); }
@@ -4896,24 +4898,119 @@ class GameScene extends Phaser.Scene {
     }
   }
   // ── 房主：送快照 ──
+  // ══ 連線：道具兩邊一樣（2026-12，試玩「道具掉的不太一樣」）══════════════
+  // 房主：快照多帶 bf（身上的道具：1 大蒜 / 2 冰塊加速 / 4 手上有醬油）、it 第 5 格（快消失）、ic（冰塊空投）；事件 pk（誰撿到）/ ib（冰塊空投爆開）/ sp（丟醬油瓶）/ pp（胡椒煙）
+  _bfOf(ae){ return ae?((ae.garlic>0?1:0)|(ae.iceBoost>0?2:0)|(ae.sauceCharge>0?4:0)):0; }
+  _zOwnId(o){ if(!o) return 0; if(o==='player') return 'H'; const i=this.enemies.findIndex(x=>x.label===o); return i<0?0:(this.enemies[i].pid||('a'+i)); }
+  _netPkEv(id,item){ if(this.netRole==='host'&&this._netEv) this._netEv.push({k:'pk',id,x:Math.round(item.x),y:Math.round(item.y),t:item.type}); }
+  _itemPop(t){ return ({ice:'❄️ 冰塊！冷卻 -42%＋超加速 5 秒！',foil:'🛡 鋁箔盔甲 10 秒！撞你的人會被彈飛（但你撞人比較不遠）',garlic:'★ 大蒜！身體變超大、推力 ×2！',sauce:'🍶 滾燙醬油！按 A 往前丟：踩到的人黏住不能衝刺、又燙，出局算你的！',pepper:'🌶 胡椒粉！第一次撞到人 → 附近的人全部定住 3 秒！'})[t]||''; }
+  _itemTip(type,x,y){
+    const _IT={ice:['❄️ 冰塊','走過去撿：熟度 -42%，超加速 5 秒'],foil:['🛡 鋁箔紙','走過去撿：10 秒銀色盔甲，撞你的人會被彈飛；穿著時自己撞人比較不遠'],
+      garlic:['★ 大蒜','走過去撿：身體變超大、推力 ×2（一次撞一個人）'],sauce:['🍶 滾燙醬油','走過去撿：按 A 往前丟。踩到的人黏住（慢、不能衝刺）又燙；4 秒內出局算你的'],
+      pepper:['🌶 胡椒粉','走過去撿：15 秒內第一次撞到人 → 爆出胡椒煙，附近的人全部定住 3 秒（趁機撞他們！）']};
+    if(_IT[type]) this._tip('item_'+type,x,y,_IT[type][0],_IT[type][1]);
+  }
+  _rSauce(e){ let dx=e._ldx||0, dy=e._ldy||0; if(!dx&&!dy) dx=1; const l=Math.hypot(dx,dy)||1; this._deploySaucePool(e.label,e.x,e.y,e.x+dx/l*150,e.y+dy/l*150); e.activeEffects.sauceCharge=0; }
+  _sauceBottleFx(px,py,tx,ty){
+    try{ const bt=this.add.text(px,py-20,'🍶',{fontSize:'30px'}).setOrigin(0.5).setDepth(40);
+      this.tweens.add({targets:bt,x:tx,y:ty,angle:540,duration:300,ease:'Quad.easeOut',onComplete:()=>{ if(bt.scene) bt.destroy(); }}); }catch(err){}
+  }
+  _iceBoomFx(x,y){
+    for(let k=0;k<16;k++){
+      const ang=k*Math.PI*2/16;
+      const go={px:x,py:y,life:1};
+      const gfx=this.add.graphics().setDepth(25);
+      this.tweens.add({targets:go,px:x+Math.cos(ang)*110,py:y+Math.sin(ang)*110,life:0,duration:380,ease:'Quad.easeOut',
+        onUpdate:()=>{ if(!gfx.scene) return; gfx.clear();gfx.fillStyle(0x88ccff,go.life*0.85);gfx.fillCircle(go.px,go.py,go.life*7+2);},
+        onComplete:()=>{ if(gfx.scene) gfx.destroy(); }});
+    }
+  }
+  _drawIceDrop(g,ev,ph){
+    const pulse=0.5+0.4*Math.sin(ph*5);
+    if(ev.state==='warn'){
+      g.fillStyle(0x88ccff,0.18*pulse); g.fillCircle(ev.x,ev.y,50);
+      g.lineStyle(3,0x66aaff,0.5+0.4*pulse); g.strokeCircle(ev.x,ev.y,50);
+      g.lineStyle(2,0xaaddff,0.8); g.lineBetween(ev.x-15,ev.y-15,ev.x+15,ev.y+15);
+      g.lineBetween(ev.x+15,ev.y-15,ev.x-15,ev.y+15);
+      g.lineBetween(ev.x-18,ev.y,ev.x+18,ev.y);
+      g.lineBetween(ev.x,ev.y-18,ev.x,ev.y+18);
+    } else if(ev.state==='active'){
+      g.fillStyle(0x88ccff,0.22*pulse); g.fillCircle(ev.x,ev.y,36);
+      g.fillStyle(0xddf0ff,0.9); g.fillRect(ev.x-14,ev.y-14,28,28);
+      g.lineStyle(3,0x66aaff,0.85); g.strokeCircle(ev.x,ev.y,38);
+      for(let k=0;k<6;k++){const a=k*Math.PI/3;g.fillStyle(0xaaddff,0.7);g.fillCircle(ev.x+Math.cos(a)*36,ev.y+Math.sin(a)*36,4);}
+    }
+  }
+  // 加入的人搶到冰塊空投：大降溫 + 把旁邊的人（含房主）彈飛，掉下去算他的
+  _iceDropRemote(ev,who){
+    who.heat=Math.max(0,(who.heat||0)-75);
+    this._iceBoomFx(ev.x,ev.y);
+    this._notice('🧊 '+who.label+' 搶到冰塊！旁邊的人被彈飛','#bfe8ff');
+    this._rTargets(who).forEach(t=>{ const ed=Math.hypot(t.x-ev.x,t.y-ev.y); if(ed>=160) return; this._rHit(who,t,(t.x-ev.x)/(ed||1),(t.y-ev.y)/(ed||1),(1-ed/160)*260,320,0,1.0); });
+    if(this._netEv) this._netEv.push({k:'ib',x:Math.round(ev.x),y:Math.round(ev.y),id:who.pid});
+  }
+  // ── 客戶端：自己身上的道具（大蒜 1 / 冰塊 2 / 醬油 4）。撿到是本地先算的，所以效果也用本地的鐘；房主的 bf 當備援（事件掉了 / 沒預測到）──
+  _myBuff(bit,en){ const now=performance.now(), o=(this._bfLoc||{})[bit]; if(o){ if(now<o.until) return true; if(now<o.ign) return false; } return !!(((en&&en.bf)||0)&bit); }
+  _myBuffSet(bit,ms){ const now=performance.now(); (this._bfLoc=this._bfLoc||{})[bit]={until:now+ms,ign:now+ms+600+(this._ping||0)}; }
+  _myBuffEnd(bit){ const now=performance.now(); (this._bfLoc=this._bfLoc||{})[bit]={until:0,ign:now+600+(this._ping||0)}; }
+  _itemGot(type,x,y,pred){
+    this._pickupFx(x,y,true); const p=this._itemPop(type); if(p) this.showPop(p);
+    if(type!=='foil') this.playSound('good'); // 鋁箔的音效 / 光圈在 _netFoil（快照說穿上了才放）
+    const bit={garlic:1,ice:2,sauce:4}[type], ms={garlic:7000,ice:5000,sauce:5000}[type];
+    if(bit) this._myBuffSet(bit,Math.max(500,ms-(pred?0:(this._ping||0))));
+  }
+  _netPk(ev){
+    if(ev.id!==window.MP.myId) return;
+    const key=ev.t+'@'+ev.x+','+ev.y, P=this._itPred||(this._itPred={});
+    if(P[key]&&!P[key].ok){ P[key].ok=1; return; } // 本地已經先演過了
+    (this._itHide=this._itHide||{})[key]=performance.now()+300; this._itemGot(ev.t,ev.x,ev.y,false);
+  }
+  _netIb(ev){ this._iceBoomFx(ev.x,ev.y); if(ev.id===window.MP.myId){ this.showPop('❄️ 冰塊！大降溫！爆炸擊退！'); this._addTrauma(0.5); } }
+  _netItems(sn){
+    const now=performance.now(), its=sn.it||[], myId=window.MP.myId;
+    if(!this._niG||!this._niG.scene){ this._niG=this.add.graphics().setDepth(15); this._niImg=[]; }
+    const g=this._niG, hide=this._itHide||(this._itHide={}), known=this._itKnown||(this._itKnown={}), P=this._itPred||(this._itPred={}), seenK={};
+    const me=(sn.e||[]).find(o=>o.id===myId), can=!!(me&&me.a&&!me.gh&&!me.dp&&this._netWasA);
+    g.clear(); let n=0;
+    its.forEach(([x,y,type,good,bl])=>{
+      const key=type+'@'+x+','+y; seenK[key]=1;
+      if(!known[key]){ known[key]=1; this._itemTip(type,x,y); }
+      // 自己走到道具上：本地先撿（光圈 / 提示字 / 音效 / 效果馬上有，不等房主）。旁邊有別人時不猜（可能是他先拿到）
+      if(can&&!((hide[key]||0)>now)&&Math.hypot(this.p.x-x,this.p.y-y)<20&&!(sn.e||[]).some(o=>o.id!==myId&&o.a&&!o.gh&&Math.hypot(o.x-x,o.y-y)<70)){
+        hide[key]=now+700+(this._ping||0); P[key]={t:now,type}; this._itemGot(type,x,y,true); }
+      if((hide[key]||0)>now) return;
+      const a=(bl&&Math.floor(now/200)%2===0)?0.25:1, tk='item_'+type;
+      g.fillStyle(good?0x00ccff:0xff3300,0.45*a); g.fillCircle(x,y,23); g.lineStyle(2,good?0x88ffff:0xff8800,0.9*a); g.strokeCircle(x,y,23);
+      if(!this.textures.exists(tk)) return;
+      let im=this._niImg[n]; if(!im||!im.scene) im=this._niImg[n]=this.add.image(x,y,tk).setDepth(16);
+      if(im.texture.key!==tk) im.setTexture(tk);
+      im.setDisplaySize(36,36).setPosition(x,y).setAlpha(a).setVisible(true); n++;
+    });
+    for(let i=n;i<this._niImg.length;i++){ const im=this._niImg[i]; if(im&&im.scene) im.setVisible(false); }
+    Object.keys(known).forEach(k=>{ if(!seenK[k]) delete known[k]; });
+    Object.keys(hide).forEach(k=>{ if(hide[k]<now&&!seenK[k]) delete hide[k]; });
+    // 猜錯了（房主沒說是我撿到）→ 效果收回，道具會再出現
+    Object.keys(P).forEach(k=>{ const p=P[k]; if(p.ok){ if(now-p.t>3000) delete P[k]; } else if(now-p.t>700+(this._ping||0)){ const b={garlic:1,ice:2,sauce:4}[p.type]; if(b&&this._bfLoc) delete this._bfLoc[b]; delete P[k]; } });
+  }
   _hostTick(dt){
     this._netT-=dt; this._netZT-=dt;
     if(this._netT>0) return; this._netT=1/15;
     if(!this._resultShown&&!this._finishing) this._watchAiOuts(); // 上一步才出局的人：出局事件跟「他不在了」要在同一份快照裡（不然加入的人先看到人不見，下一份才有動畫）
     const R=v=>Math.round(v), st=this.stats||{};
-    const ents=[{id:'H',k:this.charData.key,n:window.MP.myNickname||'房主',x:R(this.p.x),y:R(this.p.y),h:R(this.heat),a:this.alive?1:0,g:(this._ghostT>0&&!this._pOut)?Math.max(1,Math.min(99,R(this._ghostT*10))):0,...(this._dropT>0&&!this._pOut?{dp:Math.max(1,R(this._dropT*100))}:{}),gh:this._pOut?1:0,lv:this.lives,pp:this.activeEffects.pepBoost>0?1:0,fo:(this.alive&&!this._pOut&&this.activeEffects.foil>0)?+this.activeEffects.foil.toFixed(1):0,...(this._pOut&&this._gp?(()=>{ const a=this._rimAim(this._gp,this._gChg?this._gCh:0); return {ga:[R(a.x),R(a.y),(this._ghostCD||0)<=0?1:0,0,this._gChg?+this._gCh.toFixed(2):-1]}; })():{}),sk:this._inHotSoy?1:0,...((this.dashState&&this.dashState.active&&this.alive&&!this._pOut)?{d:[R(this.dashState.dx*10),R(this.dashState.dy*10)]}:{}),s:this.score||0,u:Math.floor(this.ultCharge||0),ab:(this.alive&&!this._pOut&&this.abilityActive)?({armor:1,glide:2,shield:3,spin:4}[this.abilityActive.type]||0):0}];
-    this.enemies.forEach((e,i)=>ents.push({id:e.pid||('a'+i),k:e.ck,n:e.label,x:R(e.x),y:R(e.y),h:R(e.heat||0),a:(e.alive||e.isGhost)?1:0,g:e._ghostT>0?Math.max(1,Math.min(99,R(e._ghostT*10))):0,...(e.alive&&e._dropT>0?{dp:Math.max(1,R(e._dropT*100))}:{}),gh:e.isGhost?1:0,lv:e.lives??0,pp:(e.activeEffects&&e.activeEffects.pepBoost>0)?1:0,fo:(e.alive&&!e.isGhost&&e.activeEffects&&e.activeEffects.foil>0)?+e.activeEffects.foil.toFixed(1):0,...(e.isGhost&&e._gp?(()=>{ const a=this._rimAim(e._gp,e._gChg?e._gCh:0); return {ga:[R(a.x),R(a.y),(e._gcd||0)<=0?1:0,+((e._gcd||0)/6).toFixed(2),e._gChg?+e._gCh.toFixed(2):-1]}; })():{}),sk:e._inHot?1:0,...((e.charging&&e.alive&&!e.isGhost)?{d:[R(((e._dashT>0?e._ddx:e.chDx)||0)*10),R(((e._dashT>0?e._ddy:e.chDy)||0)*10)]}:{}),s:e.score||0,u:(e.ultCharge||0),pc:e.remote?+(e._pushCD||0).toFixed(2):0,...(e.remote?{q:e._ack||0,qa:+((performance.now()-(e._ackAt||0))/1000).toFixed(3),sc:+Math.max(0,((e._skReady||0)-this.time.now)/1000).toFixed(1),ab:e.alive?this._rAb(e):0,
+    const ents=[{id:'H',k:this.charData.key,n:window.MP.myNickname||'房主',x:R(this.p.x),y:R(this.p.y),h:R(this.heat),a:this.alive?1:0,g:(this._ghostT>0&&!this._pOut)?Math.max(1,Math.min(99,R(this._ghostT*10))):0,...(this._dropT>0&&!this._pOut?{dp:Math.max(1,R(this._dropT*100))}:{}),gh:this._pOut?1:0,lv:this.lives,bf:this._bfOf(this.activeEffects),pp:this.activeEffects.pepBoost>0?1:0,fo:(this.alive&&!this._pOut&&this.activeEffects.foil>0)?+this.activeEffects.foil.toFixed(1):0,...(this._pOut&&this._gp?(()=>{ const a=this._rimAim(this._gp,this._gChg?this._gCh:0); return {ga:[R(a.x),R(a.y),(this._ghostCD||0)<=0?1:0,0,this._gChg?+this._gCh.toFixed(2):-1]}; })():{}),sk:this._inHotSoy?1:0,...((this.dashState&&this.dashState.active&&this.alive&&!this._pOut)?{d:[R(this.dashState.dx*10),R(this.dashState.dy*10)]}:{}),s:this.score||0,u:Math.floor(this.ultCharge||0),ab:(this.alive&&!this._pOut&&this.abilityActive)?({armor:1,glide:2,shield:3,spin:4}[this.abilityActive.type]||0):0}];
+    this.enemies.forEach((e,i)=>ents.push({id:e.pid||('a'+i),k:e.ck,n:e.label,x:R(e.x),y:R(e.y),h:R(e.heat||0),a:(e.alive||e.isGhost)?1:0,g:e._ghostT>0?Math.max(1,Math.min(99,R(e._ghostT*10))):0,...(e.alive&&e._dropT>0?{dp:Math.max(1,R(e._dropT*100))}:{}),gh:e.isGhost?1:0,lv:e.lives??0,bf:this._bfOf(e.activeEffects),pp:(e.activeEffects&&e.activeEffects.pepBoost>0)?1:0,fo:(e.alive&&!e.isGhost&&e.activeEffects&&e.activeEffects.foil>0)?+e.activeEffects.foil.toFixed(1):0,...(e.isGhost&&e._gp?(()=>{ const a=this._rimAim(e._gp,e._gChg?e._gCh:0); return {ga:[R(a.x),R(a.y),(e._gcd||0)<=0?1:0,+((e._gcd||0)/6).toFixed(2),e._gChg?+e._gCh.toFixed(2):-1]}; })():{}),sk:e._inHot?1:0,...((e.charging&&e.alive&&!e.isGhost)?{d:[R(((e._dashT>0?e._ddx:e.chDx)||0)*10),R(((e._dashT>0?e._ddy:e.chDy)||0)*10)]}:{}),s:e.score||0,u:(e.ultCharge||0),pc:e.remote?+(e._pushCD||0).toFixed(2):0,...(e.remote?{q:e._ack||0,qa:+((performance.now()-(e._ackAt||0))/1000).toFixed(3),sc:+Math.max(0,((e._skReady||0)-this.time.now)/1000).toFixed(1),ab:e.alive?this._rAb(e):0,
       mv:(e.alive&&(e._dropT>0||(e.stunTimer||0)>0||(this.enemyCC&&this.enemyCC.stun>0)||(e._lockUntil||0)>this.time.now))?1:((e._pepSlowUntil||0)>this.time.now?2:0)}:{})}));
     const sn={tl:this.timeLeft,cr:this._crownId(),e:ents,lm:this.fx.respawn?1:0,bm:(this.bombs||[]).map(b=>[R(b.x),R(b.y),+b.t.toFixed(2)]),hm:this.heatMode,fm:this._fireMul||1,sp:this.shrinkPad||0,sw:this.shrinkWarning?1:0,wd:this.wind&&this.wind.on?[Math.round(this.wind.x*100),Math.round(this.wind.y*100),this.wind.warn?1:0,Math.round(this.wind.nx*100),Math.round(this.wind.ny*100),this.wind.str||0]:0,co:this.core&&this.core.on?[R(this.core.R),R(this.core.next||0),this.core.warn?1:0,+(this.core.warnT||0).toFixed(2)]:0,uw:this.enemies.filter(e=>e._ultWind>0).map(e=>[R(e.x),R(e.y),+(1-e._ultWind/(e._ultWindMax||1)).toFixed(2)]),cz:this.heatMode==='crowd'?(this.crowdZones||[]).map(z=>[R(z.x),R(z.y),R(z.r),z.st==='warn'?0:z.st==='hot'?1:2,+(z.p||0).toFixed(2)]):null,ti:this.tilt?[this.tilt.x,this.tilt.y,this.tilt.state==='active'?1:0,+this.tilt.timer.toFixed(2),this.tilt.force,this.tilt.rot,this.tilt.hold,this.tilt.lbl]:null,
       f:this.firePts.filter(f=>f.state!=='cooldown').map(f=>({x:R(f.x),y:R(f.y),tx:R(f.tx||f.x),ty:R(f.ty||f.y),st:f.state,al:+(f.alpha||0).toFixed(2),c:f.collision?1:0,sd:f.spd||1,ph:+(f.ph||0).toFixed(2)})),
       o:(this.ultOrbs||[]).map(o=>[R(o.x),R(o.y),o.preSpawn?1:0]),
-      it:(this.mapItems||[]).map(it=>[R(it.x),R(it.y),it.type,it.good?1:0]),
+      it:(this.mapItems||[]).map(it=>[R(it.x),R(it.y),it.type,it.good?1:0,it.life<3?1:0]),
+      ic:(this.evtQueue||[]).filter(v=>v.type==='ice'&&!v.done).map(v=>[R(v.x),R(v.y),v.state==='active'?1:0]),
       ho:(this.holes||[]).map(h=>[R(h.x),R(h.y),R(h.r||22),h.state==='warn'?0:h.state==='active'?1:2,+h.timer.toFixed(2),+(h.alpha||0).toFixed(2)]),
       pr:(this.pours||[]).map(p=>[R(p.x),R(p.y),p.kind==='soy'?0:1]),
       fk:this.fork?{cx:this.fork.cx,cy:this.fork.cy,half:this.fork.half,cell:this.fork.cell,zone:this.fork.zone,phase:this.fork.phase,timer:+this.fork.timer.toFixed(2),marks:this.fork.marks,stab:this.fork.stab}:null,
       cl:this.cool?[R(this.cool.x),R(this.cool.y),this.cool.r,+(this._coolT||0).toFixed(1)]:null,
       ev:this._netEv.splice(0)};
-    if(this._netZT<=0){ this._netZT=0.5; sn.z=(this.zones||[]).map(z=>[R(z.x),R(z.y),R(z.r),z.kind==='soy'?0:1,+z.life.toFixed(1)]); }
+    if(this._netZT<=0){ this._netZT=0.5; sn.z=(this.zones||[]).map(z=>[R(z.x),R(z.y),R(z.r),z.kind==='soy'?0:1,+z.life.toFixed(1),this._zOwnId(z.owner)]); }
     window.MP.socket.emit('snap',sn);
   }
   _netSendEnd(win,aborted){
@@ -4969,7 +5066,7 @@ class GameScene extends Phaser.Scene {
     this.firePts=(sn.f||[]).map(f=>({x:f.x,y:f.y,tx:f.tx,ty:f.ty,state:f.st,alpha:f.al,collision:!!f.c,spd:f.sd,ph:f.ph,r:46}));
     this.drawFires(this.firePhase); this._drawRings();
     this.crowdZones=(sn.cz||[]).map(([x,y,r,st,p])=>({x,y,r,st:['warn','hot','fade'][st]||'warn',p})); this._drawCrowdZones();
-    if(sn.z) this.zones=sn.z.map(z=>({x:z[0],y:z[1],r:z[2],kind:z[3]?'lemon':'soy',life:z[4],age:9,owner:null}));
+    if(sn.z) this.zones=sn.z.map(z=>({x:z[0],y:z[1],r:z[2],kind:z[3]?'lemon':'soy',life:z[4],age:9,owner:z[5]?(z[5]===myId?'player':z[5]):null})); // 自己丟的醬油自己踩不會慢、別人丟的更黏（跟房主算的一樣，本地才不會走太快被拉回）
     this.pours=[]; this.drops=[]; this._updatePours(dt); // 只畫液體，並算出自己踩到時的速度（給本地預測用）
     const g=this._netLayer&&this._netLayer.scene?this._netLayer:(this._netLayer=this.add.graphics().setDepth(16));
     g.clear();
@@ -4980,9 +5077,10 @@ class GameScene extends Phaser.Scene {
     { const hg=this.holeLayer; if(hg&&hg.scene){ hg.clear(); (sn.ho||[]).forEach(([x,y,r,st,tm,al])=>this._drawHole(hg,{x,y,r,state:['warn','active','closing'][st]||'warn',timer:tm,alpha:al},this.firePhase)); } }
     (sn.o||[]).forEach(([x,y,pre])=>{ const gl=0.5+0.5*Math.sin(this.firePhase*5); g.fillStyle(0xdd88ff,pre?0.25*gl:0.3+gl*0.2); g.fillCircle(x,y,pre?24:20); if(!pre){ g.fillStyle(0xffffff,0.95); g.fillCircle(x,y,6); g.lineStyle(2,0xff88ff,0.9); g.strokeCircle(x,y,13); } });
     (sn.bm||[]).forEach(([x,y,t])=>{ g.fillStyle(0xff3300,0.15+0.25*(1-t)); g.fillCircle(x,y,70); g.lineStyle(3,0xff5533,0.9); g.strokeCircle(x,y,70); g.lineStyle(2,0xffcc66,0.9); g.strokeCircle(x,y,70*Math.max(0,t)); });
-    (sn.it||[]).forEach(([x,y,type,good])=>{ g.fillStyle(good?0x00ccff:0xff3300,0.45); g.fillCircle(x,y,20); g.lineStyle(2,good?0x88ffff:0xff8800,0.9); g.strokeCircle(x,y,20); });
+    this._netItems(sn); // 道具：跟房主同一張圖、同樣大的光圈、快消失會閃；自己走過去本地先撿
+    (sn.ic||[]).forEach(([x,y,st])=>this._drawIceDrop(g,{x,y,state:st?'active':'warn'},this.firePhase)); // 🧊 冰塊空投（以前加入的人只看到橫幅）
     this._netIcons=this._netIcons&&this._netIcons[0]&&this._netIcons[0].scene?this._netIcons:Array.from({length:8},()=>this.add.text(0,0,'',{fontSize:'22px'}).setOrigin(0.5).setDepth(21));
-    const icons=[...(sn.it||[]).map(([x,y,type])=>[x,y,{ice:'🧊',foil:'🪙',garlic:'🧄',sauce:'🍶',pepper:'🌶'}[type]||'🎁']),...(sn.pr||[]).map(([x,y,k])=>[x,y-34,k?'🍋':'🍶'])];
+    const icons=[...(sn.pr||[]).map(([x,y,k])=>[x,y-34,k?'🍋':'🍶'])];
     this._netIcons.forEach((t,i)=>{ const ic=icons[i]; if(ic) t.setText(ic[2]).setPosition(ic[0],ic[1]).setVisible(true); else t.setVisible(false); });
     this.fork=sn.fk; if(this.fork) this.drawFork(); else { this.forkLayer.clear(); if(this.forkFx&&this.forkFx.scene) this.forkFx.clear(); }
     this.shrinkPad=sn.sp; _gPad=sn.sp||0; this.shrinkWarning=!!sn.sw; this.drawShrinkRing();
@@ -4999,19 +5097,21 @@ class GameScene extends Phaser.Scene {
       let rec=this._netEnts[en.id];
       if(!rec||!rec.sp.scene){ const ch=CHARS.find(c=>c.key===en.k)||CHARS[0], sp=this.add.image(en.x,en.y,ch.img).setDepth(9);
         const bs=0.23*(0.6+(ch.weight||1)*0.4); sp.setScale(bs); sp.baseScale=bs;
-        rec=this._netEnts[en.id]={sp,anim:this._mkAnim(),x:en.x,y:en.y,tag:this.add.text(0,0,(/^a\d+$/.test(en.id)?'':'👤 ')+en.n,{fontSize:'12px',color:/^a\d+$/.test(en.id)?'#dddddd':'#9fe0ff',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:3}).setOrigin(0.5).setDepth(23)}; }
+        rec=this._netEnts[en.id]={sp,anim:this._mkAnim(),x:en.x,y:en.y,fx:this.add.text(0,0,'').setFontSize(14).setDepth(20).setVisible(false),tag:this.add.text(0,0,(/^a\d+$/.test(en.id)?'':'👤 ')+en.n,{fontSize:'12px',color:/^a\d+$/.test(en.id)?'#dddddd':'#9fe0ff',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:3}).setOrigin(0.5).setDepth(23)}; }
       const big=Math.hypot(en.x-rec.x,en.y-rec.y)>120; rec.x=big?en.x:rec.x+(en.x-rec.x)*Math.min(1,dt*14); rec.y=big?en.y:rec.y+(en.y-rec.y)*Math.min(1,dt*14);
       const _dp=this._netDp(rec,en,dt,rec.x,rec.y,false,rec.anim), _dh=_dp>BBQ_DROP.fall; // 正在掉回烤盤（_dh：還在等光柱，人還沒出現）
       rec.sp.setVisible(!!en.a&&!_dh); rec.tag.setVisible(!!en.a&&!_dp); rec.ok=!!en.a&&!en.gh&&!en.g; // ok：可以被瞄準（活著、不是鬼魂、不在無敵）
       { const _al=!!en.a&&!en.gh&&!_dh; if(rec._wasA&&!_al&&!(performance.now()-(rec._oT||0)<1500)) this._netOutGuess(rec.sp,rec.x,rec.y,rec._h,false,rec.anim); if(_al) rec._h=en.h; rec._wasA=_al; } // 出局動畫平常跟著 'o' 事件；事件掉了才在這裡補
-      if(en.a&&!_dh){ this._animChar(rec.sp,rec.anim,rec.x,rec.y,dt,{base:rec.sp.baseScale,heat:en.h,shadow:this.shadowLayer,lift:bbqDropLift(_dp,rec.y),inv:(en.g&&!en.gh&&!_dp)?Math.min(1,en.g/10/BBQ_T.inv):0,dash:(en.d&&!en.gh)?{dx:en.d[0]/10,dy:en.d[1]/10}:null});
+      if(rec.fx&&rec.fx.scene){ const _on=!!en.a&&!en.gh&&!_dp, _b=en.bf||0, _ic=_on?((_b&1?'★':'')+(en.fo>0?'◎':'')+(_b&2?'❄':'')+(en.pp?'🌶':'')+(_b&4?'🍶':'')):''; // 頭上道具小圖示（跟房主畫面一樣）
+        if(_ic) rec.fx.setVisible(true).setPosition(rec.x,rec.y-28).setText(_ic); else if(_on&&en.h>70) rec.fx.setVisible(true).setPosition(rec.x+16,rec.y-22).setText(en.h>88?'😱':'😰'); else rec.fx.setVisible(false); }
+      if(en.a&&!_dh){ this._animChar(rec.sp,rec.anim,rec.x,rec.y,dt,{base:rec.sp.baseScale,heat:en.h,shadow:this.shadowLayer,sizeMul:((en.bf||0)&1)&&!en.gh?1.6:1,lift:bbqDropLift(_dp,rec.y),inv:(en.g&&!en.gh&&!_dp)?Math.min(1,en.g/10/BBQ_T.inv):0,dash:(en.d&&!en.gh)?{dx:en.d[0]/10,dy:en.d[1]/10}:null});
         if(en.gh) rec.sp.setTint(0xaaccff); else this._litTint(rec.sp,en.h);
         rec.sp.setAlpha(en.gh?0.5:((en.g&&!_dp)?0.74+0.2*Math.sin(this.time.now*0.016):1));
         rec.tag.setText((/^a\d+$/.test(en.id)?'':'👤 ')+en.n+(sn.lm?' '+(en.gh?'👻':'❤'.repeat(Math.max(0,en.lv||0))):'')+(!en.gh&&en.h>=70?' 🎯':'')+(en.sk?' 🍶黏住':''));
         rec.tag.setPosition(rec.x,rec.y-(en.id===sn.cr?66:54)); if(en.pp) this._drawPepAura(g,rec.x,rec.y); if(en.ab&&!en.gh) this._skAura(g,en.ab,rec.x,rec.y); this._applyFlash(rec.sp,rec.anim,dt); this._netFoil(g,en,rec.x,rec.y,false); }
       else this._netFoil(g,en,rec.x,rec.y,false);
     });
-    Object.keys(this._netEnts).forEach(id=>{ if(!seen[id]){ const r=this._netEnts[id]; r.sp.destroy(); r.tag.destroy(); delete this._netEnts[id]; } });
+    Object.keys(this._netEnts).forEach(id=>{ if(!seen[id]){ const r=this._netEnts[id]; r.sp.destroy(); r.tag.destroy(); if(r.fx) r.fx.destroy(); delete this._netEnts[id]; } });
     // 👑 皇冠（誰戴由房主決定）
     { const cr=sn.cr||0, ce=cr&&(sn.e||[]).find(o=>o.id===cr); let cx=0,cy=0,ct=34,ok=false;
       if(ce&&ce.a&&!ce.gh){ if(cr===myId){ cx=this.p.x; cy=this.p.y; ct=this._ovTop()-6; ok=true; } else { const r=this._netEnts[cr]; if(r&&r.sp.scene){ cx=r.x; cy=r.y; ct=(r.sp.baseScale||0.23)*r.sp.height*0.46; ok=true; } } }
@@ -5033,7 +5133,8 @@ class GameScene extends Phaser.Scene {
     if(dx||dy) this.lastDir={x:dx,y:dy};
     // mv：1 = 被定住 / 技能滑行中（不能動），2 = 被辣氣嗆到（慢一半）。以前被定住時本地還是照走 → 一直被拉回去
     const _mv=en.mv||0, _skF=performance.now()<(this._skFollow||0); this._netStun=_mv===1||_skF;
-    const sp=(this.charData.speed||110)*(this._zoneMul||1)*(_mv===2?0.5:1);
+    this._meEn=en;
+    const sp=(this.charData.speed||110)*(this._zoneMul||1)*(_mv===2?0.5:1)*(this._myBuff(2,en)?1.9:1); // 冰塊：超加速（以前加入的人撿了不會變快）
     if(this._netStun){ this._localDash=0; }
     else if((this._localDash||0)>0){ const _dm=this._localDashMax||85, _d=this._ldDir||this.lastDir, _v=BBQ_T.dashV*(1-0.6*Math.min(1,(this._localDashGone||0)/_dm))*dt; this.p.x+=_d.x*_v; this.p.y+=_d.y*_v; this._localDashGone=(this._localDashGone||0)+_v; this._localDash=Math.max(0,1-this._localDashGone/_dm); }
     else { let _mx=dx,_my=dy,_tx=0,_ty=0; const _TF=this._tiltF(); if(_TF>0){ const tv=this._tiltVel(dx,dy,sp,false,_TF); _mx=tv.mx; _my=tv.my; _tx=tv.tx; _ty=tv.ty; } this.p.x+=(_mx*sp+_tx)*dt; this.p.y+=(_my*sp+_ty)*dt; }
@@ -5058,7 +5159,7 @@ class GameScene extends Phaser.Scene {
     }
     if(C.x||C.y){ const k=Math.min(1,dt*10), cx=C.x*k, cy=C.y*k; this.p.x+=cx; this.p.y+=cy; C.x-=cx; C.y-=cy; H.forEach(h=>{h.x+=cx;h.y+=cy;}); }
     if(en.gh){ const k=Math.min(1,dt*14); this.p.x+=(en.x-this.p.x)*k; this.p.y+=(en.y-this.p.y)*k; } // 鬼魂：位置完全跟房主
-    if(this._netWasA&&!(en.a&&!en.gh)){ this.playSound('death'); this._addTrauma(0.6); // 自己出局：音效 + 震一下
+    if(this._netWasA&&!(en.a&&!en.gh)){ this._bfLoc={}; this.playSound('death'); this._addTrauma(0.6); // 自己出局：音效 + 震一下
       if(!(performance.now()-(this._selfOT||0)<1500)) this._netOutGuess(this.playerSprite,this.p.x,this.p.y,this._netLastH,true,this.pAnim); } // 出局動畫（'o' 事件掉了才在這裡補）
     if(this._netLastS!==undefined&&en.s-this._netLastS>=3&&en.a&&!en.gh){ this.cameras.main.flash(200,255,200,0,false); this.playSound('good'); this._notice('🏆 擊落得分！+'+(Math.round((en.s-this._netLastS)*10)/10),'#8fe8ff'); }
     this._netLastS=en.s;
@@ -5079,8 +5180,12 @@ class GameScene extends Phaser.Scene {
     this.heat=en.h; this.ultCharge=en.u; this.score=en.s; this.pushCD=en.pc||0;
     this.abilityCD=en.sc||0; this.abilityCDMax=BBQ_SKILL_CD[this.charData.key]||6; // S 技能冷卻（頭上的 S 轉盤 + 左下的條）
     if(this.abilBarFg&&this.abilBarFg.scene){ const r=this.abilityCD<=0; this.abilBarFg.width=r?120:(1-this.abilityCD/this.abilityCDMax)*120; this.abilBarFg.setFillStyle(r?0xffaa00:0x664400); if(this.abilCdTxt&&this.abilCdTxt.scene) this.abilCdTxt.setText(r?'Ready!':this.abilityCD.toFixed(1)+'s'); }
-    if(this.playerSprite){ const _dp=this._netDp(this._selfDp||(this._selfDp={}),en,dt,this.p.x,this.p.y,true,this.pAnim), _dh=_dp>BBQ_DROP.fall; this.playerSprite.setVisible(!!en.a&&!_dh); if(en.a&&!_dh){ this._animChar(this.playerSprite,this.pAnim,this.p.x,this.p.y,dt,{base:this.playerSprite.baseScale||0.26,heat:en.h,faceX:this.lastDir.x,moving:!!(dx||dy),shadow:this.shadowLayer,top:true,lift:bbqDropLift(_dp,this.p.y),inv:(en.g&&!en.gh&&!_dp)?Math.min(1,en.g/10/BBQ_T.inv):0,dash:(!en.gh&&(this._localDash||0)>0)?{prog:1-this._localDash,dx:(this._ldDir||this.lastDir).x,dy:(this._ldDir||this.lastDir).y}:null}); if(!en.gh){ this.updateHeatFx(this.playerSprite,en.h,this.sweatTxt); this._applyFlash(this.playerSprite,this.pAnim,dt); } this.playerSprite.setAlpha(en.gh?0.5:((en.g&&!_dp)?0.74+0.2*Math.sin(this.time.now*0.016):1)); if(en.gh) this.playerSprite.setTint(0xaaccff); } }
+    if(this.playerSprite){ const _dp=this._netDp(this._selfDp||(this._selfDp={}),en,dt,this.p.x,this.p.y,true,this.pAnim), _dh=_dp>BBQ_DROP.fall; this.playerSprite.setVisible(!!en.a&&!_dh); if(en.a&&!_dh){ this._animChar(this.playerSprite,this.pAnim,this.p.x,this.p.y,dt,{base:this.playerSprite.baseScale||0.26,heat:en.h,faceX:this.lastDir.x,moving:!!(dx||dy),shadow:this.shadowLayer,top:true,sizeMul:(!en.gh&&this._myBuff(1,en))?1.6:1,lift:bbqDropLift(_dp,this.p.y),inv:(en.g&&!en.gh&&!_dp)?Math.min(1,en.g/10/BBQ_T.inv):0,dash:(!en.gh&&(this._localDash||0)>0)?{prog:1-this._localDash,dx:(this._ldDir||this.lastDir).x,dy:(this._ldDir||this.lastDir).y}:null}); if(!en.gh){ this.updateHeatFx(this.playerSprite,en.h,this.sweatTxt); this._applyFlash(this.playerSprite,this.pAnim,dt); } this.playerSprite.setAlpha(en.gh?0.5:((en.g&&!_dp)?0.74+0.2*Math.sin(this.time.now*0.016):1)); if(en.gh) this.playerSprite.setTint(0xaaccff); } }
     this.heatBarFg.width=Math.min(220,en.h*2.2); this.heatTxt.setText(Math.floor(en.h)+'%');
+    { const _on=!!en.a&&!en.gh&&!en.dp, _ice=_on&&this._myBuff(2,en), _pi=[]; // 自己頭上的道具圖示 + 冰塊加速倒數（跟房主畫面一樣）
+      if(_on){ if(this._myBuff(1,en)) _pi.push('★'); if(en.fo>0) _pi.push('◎'); if(_ice) _pi.push('❄'); if(en.pp) _pi.push('🌶'); if(this._myBuff(4,en)) _pi.push('🍶'); }
+      if(this.playerIconTxt&&this.playerIconTxt.scene) this.playerIconTxt.setPosition(this.p.x,this.p.y-this._ovTop()-34).setText(_pi.join(' ')).setVisible(_pi.length>0);
+      if(this.juicyTxt&&this.juicyTxt.scene){ const _il=((((this._bfLoc||{})[2]||{}).until||0)-performance.now())/1000; this.juicyTxt.setText(_ice?('❄️加速'+(_il>0?' '+_il.toFixed(1)+'s':'')):''); } }
     if(this.scoreTxt) this.scoreTxt.setText('🏆 '+en.s+' 分'+(this._snap&&this._snap.lm?'　'+(en.gh?'👻 鬼魂（按住 A 蓄力丟）':'❤'.repeat(Math.max(0,en.lv||0))):''));
     this.updateUltUI(); if(en.a&&!en.gh&&!en.dp) this._drawOverheadHUD(); else if(this.ovLayer&&this.ovLayer.scene){ this.ovLayer.clear(); (this.ovTxt||[]).forEach(t=>t.setVisible(false)); if(this.ovPow) this.ovPow.setVisible(false); }
   }
@@ -6138,32 +6243,30 @@ class GameScene extends Phaser.Scene {
       ? this.add.image(x,y,imgKey).setDisplaySize(36,36).setDepth(16)
       : this.add.text(x,y,tp.label,{fontSize:'12px',color:tp.good?'#88ffcc':'#ff8888',backgroundColor:tp.good?'#0a3322':'#440000',padding:{x:3,y:2}}).setOrigin(0.5).setDepth(16);
     this.mapItems.push({x,y,type:tp.type,good:tp.good,dur:tp.dur,img,gfx,life:12});
-    const _IT={ice:['❄️ 冰塊','走過去撿：熟度 -42%，超加速 5 秒'],foil:['🛡 鋁箔紙','走過去撿：10 秒銀色盔甲，撞你的人會被彈飛；穿著時自己撞人比較不遠'],
-      garlic:['★ 大蒜','走過去撿：身體變超大、推力 ×2（一次撞一個人）'],sauce:['🍶 滾燙醬油','走過去撿：按 A 往前丟。踩到的人黏住（慢、不能衝刺）又燙；4 秒內出局算你的'],
-      pepper:['🌶 胡椒粉','走過去撿：15 秒內第一次撞到人 → 爆出胡椒煙，附近的人全部定住 3 秒（趁機撞他們！）']};
-    if(_IT[tp.type]) this._tip('item_'+tp.type,x,y,_IT[tp.type][0],_IT[tp.type][1]);
+    this._itemTip(tp.type,x,y);
   }
 
   applyItem(item){
     const ae=this.activeEffects;
-    if(item.type==='ice')   {this.heat=Math.max(0,this.heat-42); ae.iceBoost=5; this.showPop('❄️ 冰塊！冷卻 -42%＋超加速 5 秒！'); this.playSound('good');}
-    if(item.type==='foil')  {ae.foil=item.dur+6;  this.showPop('🛡 鋁箔盔甲 10 秒！撞你的人會被彈飛（但你撞人比較不遠）'); this._foilBurst(this.p.x,this.p.y,true);}
-    if(item.type==='garlic'){ae.garlic=item.dur+2; this._garlicAoeDone=false; this.showPop('★ 大蒜！身體變超大、推力 ×2！'); this.playSound('good');}
-    if(item.type==='sauce') {ae.sauceCharge=5.0; this.showPop('🍶 滾燙醬油！按 A 往前丟：踩到的人黏住不能衝刺、又燙，出局算你的！'); this.playSound('good');}
-    if(item.type==='pepper'){ae.pepBoost=15.0; this.showPop('🌶 胡椒粉！第一次撞到人 → 附近的人全部定住 3 秒！'); this.playSound('good');}
+    if(item.type==='ice')   {this.heat=Math.max(0,this.heat-42); ae.iceBoost=5; this.showPop(this._itemPop('ice')); this.playSound('good');}
+    if(item.type==='foil')  {ae.foil=item.dur+6;  this.showPop(this._itemPop('foil')); this._foilBurst(this.p.x,this.p.y,true);}
+    if(item.type==='garlic'){ae.garlic=item.dur+2; this._garlicAoeDone=false; this.showPop(this._itemPop('garlic')); this.playSound('good');}
+    if(item.type==='sauce') {ae.sauceCharge=5.0; this.showPop(this._itemPop('sauce')); this.playSound('good');}
+    if(item.type==='pepper'){ae.pepBoost=15.0; this.showPop(this._itemPop('pepper')); this.playSound('good');}
   }
 
   applyItemToEnemy(e, item){
     const ae=e.activeEffects;
     if(item.type==='ice')   { e.heat=Math.max(0,e.heat-42); ae.iceBoost=5; }
-    if(item.type==='foil')  { ae.foil=item.dur+3; this._foilBurst(e.x,e.y,false); this._notice('🛡 '+e.label+' 包上鋁箔了，撞他會被彈回來！','#bfe8ff'); }
+    if(item.type==='foil')  { ae.foil=item.dur+(e.remote?6:3); this._foilBurst(e.x,e.y,false); this._notice('🛡 '+e.label+' 包上鋁箔了，撞他會被彈回來！','#bfe8ff'); }
     if(item.type==='garlic'){ ae.garlic=item.dur+2; e._garlicAoeDone=false; }
     if(item.type==='sauce') { ae.sauceCharge=5.0; }
-    if(item.type==='pepper'){ ae.pepBoost=item.dur; }
+    if(item.type==='pepper'){ ae.pepBoost=e.remote?15:item.dur; } // 真人 15 秒（跟房主一樣），AI 3 秒
   }
 
   _scatterPepper(cx,cy,fromAI,tgt,att){
     this._pepperBurst(cx,cy); // 撞到瞬間：一大團胡椒煙
+    if(this.netRole==='host'&&this._netEv) this._netEv.push({k:'pp',x:Math.round(cx),y:Math.round(cy)}); // 加入的人也看得到胡椒煙
     // 胡椒（2026-11）：第一次撞到人 → 撞擊點 PEP_R 內所有人（含被撞的人、不含丟的人）打噴嚏定住 3 秒 +8%，胡椒用掉
     const PEP_R=140, PEP_T=3.0;
     if(fromAI){ if(att&&att.activeEffects) att.activeEffects.pepBoost=0; }
@@ -6177,6 +6280,7 @@ class GameScene extends Phaser.Scene {
       if(e!==tgt&&Math.hypot(e.x-cx,e.y-cy)>=PEP_R) return;
       e.stunTimer=Math.max(e.stunTimer||0,PEP_T); e.heat=Math.min(100,(e.heat||0)+8);
       if(!fromAI){ e._lastHitBy='player'; e._lastHitT=this.time.now; }
+      else if(att&&att.remote){ e._lastHitBy=att.label; e._lastHitT=this.time.now; } // 加入的人的胡椒：被定住的人之後掉下去算他的
       this._floatTxt(e.x,e.y-50,'🤧 哈啾！','#ffd080');
     });
     if(this._skillRing) this._skillRing(cx,cy,PEP_R,0x9acd32,520);
@@ -6226,8 +6330,8 @@ class GameScene extends Phaser.Scene {
       const _x=Phaser.Math.Clamp(tx+Math.cos(_ang)*_d,G.x+12,G.x+G.w-12), _y=Phaser.Math.Clamp(ty+Math.sin(_ang)*_d,G.y+12,G.y+G.h-12);
       this.drops.push({kind:'soy',x0:px,y0:py-18,x1:_x,y1:_y,t:0,dur:0.3+Math.random()*0.15,owner:ownerId});
     }
-    try{ const bt=this.add.text(px,py-20,'🍶',{fontSize:'30px'}).setOrigin(0.5).setDepth(40); // 醬油瓶飛過去
-      this.tweens.add({targets:bt,x:tx,y:ty,angle:540,duration:300,ease:'Quad.easeOut',onComplete:()=>{ if(bt.scene) bt.destroy(); }}); }catch(err){}
+    this._sauceBottleFx(px,py,tx,ty); // 醬油瓶飛過去
+    if(this.netRole==='host'&&this._netEv){ this._netEv.push({k:'sp',x:Math.round(px),y:Math.round(py),tx:Math.round(tx),ty:Math.round(ty)}); this._netZT=Math.min(this._netZT||0,0.47); } // 加入的人：看得到瓶子飛，醬油灘一落地就送過去（以前最多慢 0.5 秒）
     if(ownerId==='player'){
       this.activeEffects.sauceCharge=0;
       this.showPop('🍶 醬油灘！');
@@ -6382,7 +6486,7 @@ class GameScene extends Phaser.Scene {
     } else if(this.onFire(e.x,e.y)){ e.heat=Math.min(100,e.heat+22); }
   }
 
-  showPop(msg){ this.popTxt.setText(msg); this.time.delayedCall(1600,()=>this.popTxt.setText('')); }
+  showPop(msg){ this.popTxt.setText(msg); const k=this._popK=(this._popK||0)+1; this.time.delayedCall(1600,()=>{ if(k===this._popK&&this.popTxt&&this.popTxt.scene) this.popTxt.setText(''); }); } // 只有最後一則的計時器能清字
 
   _checkWinCondition(){
     if(this.fx&&this.fx.respawn) return false; // 復活模式：打滿時間
@@ -6607,7 +6711,7 @@ class GameScene extends Phaser.Scene {
       return;
     }
     this._updateShake(delta);   // 震動用真實時間衰減（頓幀、結算時也照跑）
-    if(this.netRole==='client'){ try{ this._clientUpdate(dt); }catch(e){ console.error('[net client]',e); } return; }
+    if(this.netRole==='client'){ try{ this._updateTips(delta); this._clientUpdate(dt); }catch(e){ console.error('[net client]',e); } return; } // 加入的人也有「第一次看到」的說明框（以前沒有）
     if(this.netRole==='host'){ try{ this._hostTick(delta/1000); }catch(e){ console.error('[net host]',e); } }
     if(this._introOpen) return; // 說明卡開著：整個遊戲暫停
     if(this._ultFreeze>0){ this._ultFreeze-=delta/1000; this._freezeFrame(); return; } // 大絕特寫：全場暫停
@@ -7185,7 +7289,8 @@ class GameScene extends Phaser.Scene {
       // AI 醬油自動佈陣
       if(e.activeEffects&&e.activeEffects.sauceCharge>0){
         const _sdist=Math.hypot(this.p.x-e.x,this.p.y-e.y);
-        if((_sdist<200&&_sdist>70&&!this._pOut)||e.activeEffects.sauceCharge<=dt){
+        if(e.remote){ if(e.activeEffects.sauceCharge<=dt) this._rSauce(e); } // 加入的人：自己按 A 丟（_remoteControl）；一直沒丟，時間到才往面對的方向丟（以前像 AI 一樣自動丟向房主）
+        else if((_sdist<200&&_sdist>70&&!this._pOut)||e.activeEffects.sauceCharge<=dt){
           if(_sdist<200&&!this._pOut) this._deploySaucePool(e.label,e.x,e.y,this.p.x,this.p.y); // AI 把醬油丟向你
           else this._deploySaucePool(e.label,e.x,e.y,e.x+(e.vx||1)*50,e.y+(e.vy||0)*50);
           e.activeEffects.sauceCharge=0;
@@ -7341,6 +7446,7 @@ class GameScene extends Phaser.Scene {
               return;
             }
             const cBst=(this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+(eRef.heat||0)/100*BBQ_T.hkS):Math.min(1.5,1+(eRef.heat||0)/100*0.8);
+            if(e.remote&&e.activeEffects&&e.activeEffects.pepBoost>0) this._scatterPepper(eRef.x,eRef.y,true,eRef,e); // 加入的人的胡椒：撞 AI / 別的真人也會爆（以前只有撞到房主才有用）
             // AI 互推：碰撞點也噴油
             this._spawnCollisionOil((e.x+eRef.x)/2,(e.y+eRef.y)/2);
             this._hitFeel({x:(e.x+eRef.x)/2,y:(e.y+eRef.y)/2,dx:pnx,dy:pny,power:0.5,anim:eRef.anim,freeze:0,shake:false}); this._charBump(e.anim,pnx,pny);
@@ -7590,12 +7696,12 @@ class GameScene extends Phaser.Scene {
     // 道具拾取
     this.mapItems=this.mapItems.filter(item=>{
       item.life-=dt;
-      if(Math.hypot(this.p.x-item.x,this.p.y-item.y)<24){this._pickupFx(item.x,item.y,item.good);this.applyItem(item);item.img.destroy();item.gfx.destroy();return false;}
+      if(Math.hypot(this.p.x-item.x,this.p.y-item.y)<24){this._pickupFx(item.x,item.y,item.good);this.applyItem(item);this._netPkEv('H',item);item.img.destroy();item.gfx.destroy();return false;}
       // AI 撿道具
       let aiTook=false;
       this.enemies.forEach(e=>{
         if(!e.alive||aiTook) return;
-        if(Math.hypot(e.x-item.x,e.y-item.y)<24){this.applyItemToEnemy(e,item);aiTook=true;}
+        if(Math.hypot(e.x-item.x,e.y-item.y)<24){this.applyItemToEnemy(e,item);this._netPkEv(e.pid||('a'+this.enemies.indexOf(e)),item);aiTook=true;}
       });
       if(aiTook){item.img.destroy();item.gfx.destroy();return false;}
       if(item.life<=0){item.img.destroy();item.gfx.destroy();return false;}
@@ -7979,15 +8085,8 @@ class GameScene extends Phaser.Scene {
             this.heat=Math.max(0,this.heat-75);
             this.showPop('❄️ 冰塊！大降溫！爆炸擊退！');
             this.cameras.main.shake(300,0.018);
-            // 爆炸粒子
-            for(let k=0;k<16;k++){
-              const ang=k*Math.PI*2/16;
-              const go={px:ev.x,py:ev.y,life:1};
-              const gfx=this.add.graphics().setDepth(25);
-              this.tweens.add({targets:go,px:ev.x+Math.cos(ang)*110,py:ev.y+Math.sin(ang)*110,life:0,duration:380,ease:'Quad.easeOut',
-                onUpdate:()=>{gfx.clear();gfx.fillStyle(0x88ccff,go.life*0.85);gfx.fillCircle(go.px,go.py,go.life*7+2);},
-                onComplete:()=>gfx.destroy()});
-            }
+            this._iceBoomFx(ev.x,ev.y); // 爆炸粒子
+            if(this.netRole==='host'&&this._netEv) this._netEv.push({k:'ib',x:Math.round(ev.x),y:Math.round(ev.y),id:'H'});
             // 擊退附近敵人
             this.enemies.forEach((e,i)=>{
               if(!e.alive)return;
@@ -8001,6 +8100,7 @@ class GameScene extends Phaser.Scene {
             });
             ev.done=true;
           }
+          if(!ev.done&&this.netRole==='host'){ const _rg=this.enemies.find(e=>e.remote&&e.alive&&!e.isGhost&&!(e._dropT>0)&&Math.hypot(e.x-ev.x,e.y-ev.y)<32); if(_rg){ this._iceDropRemote(ev,_rg); ev.done=true; } } // 加入的人也搶得到（以前只有房主）
           if(ev.activeTimer<=0) ev.done=true;
         }
         return !ev.done;
@@ -8160,22 +8260,7 @@ class GameScene extends Phaser.Scene {
         }
       }
       // ── ice ──────────────────────────────────────────────────
-      if(ev.type==='ice'&&!ev.done){
-        const pulse=0.5+0.4*Math.sin(ph*5);
-        if(ev.state==='warn'){
-          g.fillStyle(0x88ccff,0.18*pulse); g.fillCircle(ev.x,ev.y,50);
-          g.lineStyle(3,0x66aaff,0.5+0.4*pulse); g.strokeCircle(ev.x,ev.y,50);
-          g.lineStyle(2,0xaaddff,0.8); g.lineBetween(ev.x-15,ev.y-15,ev.x+15,ev.y+15);
-          g.lineBetween(ev.x+15,ev.y-15,ev.x-15,ev.y+15);
-          g.lineBetween(ev.x-18,ev.y,ev.x+18,ev.y);
-          g.lineBetween(ev.x,ev.y-18,ev.x,ev.y+18);
-        } else if(ev.state==='active'){
-          g.fillStyle(0x88ccff,0.22*pulse); g.fillCircle(ev.x,ev.y,36);
-          g.fillStyle(0xddf0ff,0.9); g.fillRect(ev.x-14,ev.y-14,28,28);
-          g.lineStyle(3,0x66aaff,0.85); g.strokeCircle(ev.x,ev.y,38);
-          for(let k=0;k<6;k++){const a=k*Math.PI/3;g.fillStyle(0xaaddff,0.7);g.fillCircle(ev.x+Math.cos(a)*36,ev.y+Math.sin(a)*36,4);}
-        }
-      }
+      if(ev.type==='ice'&&!ev.done) this._drawIceDrop(g,ev,ph);
       // ── skewer ───────────────────────────────────────────────
       if(ev.type==='skewer'){
         if(ev.state==='warn'){
