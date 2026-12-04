@@ -340,6 +340,48 @@ const TITLE_BG = "data:image/webp;base64,UklGRtxRAgBXRUJQVlA4INBRAgBwLgqdASoABgA
 #vol-hud { position:fixed; left:50%; top:12px; transform:translateX(-50%); z-index:10050; padding:6px 16px; border-radius:999px; pointer-events:none; white-space:nowrap;
   font:15px/1.3 'Huninn','Microsoft JhengHei',sans-serif; letter-spacing:1px; color:#fff4d6; background:rgba(28,10,2,0.88); border:2px solid #ffc22a; opacity:0; transition:opacity .25s; }
 #vol-hud.show { opacity:1; }
+/* ══ 練習場（2026-12）：首頁按鈕 + 比賽畫面右邊的小木牌（只有電腦；面板在 #lobby-overlay 外面 → 變數自己帶） ══ */
+.ld-prac { flex:none; padding:clamp(6px,1.1vh,9px) 10px; font-size:clamp(.92rem,2.1vh,1.08rem); color:#fff4d6; letter-spacing:.06em;
+  background:linear-gradient(180deg,#8a5a30,#6a4020); border:3px solid #3a1406; box-shadow:0 5px 0 #230c03, 0 10px 22px rgba(0,0,0,0.45); }
+.ld-prac small { display:inline; margin:0 0 0 10px; font-size:.74em; opacity:.9; letter-spacing:.02em; }
+.ld-prac:active { box-shadow:0 1px 0 #230c03; }
+#pr { display:none; position:fixed; right:8px; top:8px; bottom:8px; width:230px; z-index:9000; pointer-events:none; user-select:none;
+  --ink:#3a1406; --paper:#fff4d6; --sun:#ffd23f; font:13px/1.35 'Huninn','Microsoft JhengHei','Noto Sans TC',sans-serif; color:var(--paper); }
+#pr.on { display:block; }
+#pr-card { pointer-events:auto; box-sizing:border-box; max-height:100%; overflow-y:auto; padding:8px 10px 10px; border:4px solid var(--ink); border-radius:16px;
+  background:repeating-linear-gradient(90deg, transparent 0 74px, rgba(30,10,0,0.42) 74px 76px, rgba(255,225,180,0.07) 76px 77px), linear-gradient(180deg,#80502a 0%,#6a4020 55%,#573216 100%);
+  box-shadow:0 6px 0 #230c03, 0 14px 30px rgba(0,0,0,0.5); scrollbar-width:thin; scrollbar-color:#3a1406 transparent; }
+#pr.min #pr-card { display:none; }
+#pr-tab { all:unset; display:none; pointer-events:auto; cursor:pointer; position:absolute; right:0; top:0; box-sizing:border-box; padding:6px 10px; font-size:15px; color:var(--ink);
+  background:var(--sun); border:3px solid var(--ink); border-radius:12px; box-shadow:0 4px 0 var(--ink); }
+#pr-tab span { margin-left:5px; }
+#pr.min #pr-tab { display:block; }
+#pr-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+#pr-hd b { font-size:17px; letter-spacing:.08em; text-shadow:0 2px 0 var(--ink); }
+#pr-hd button { all:unset; cursor:pointer; font-size:12px; padding:2px 8px; border-radius:999px; color:#ffe9c4; background:rgba(38,13,2,0.5); border:1px solid rgba(255,190,110,0.35); }
+#pr-hd button:hover { color:#fff; background:rgba(38,13,2,0.8); }
+.pr-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
+.pr-grid button { all:unset; cursor:pointer; box-sizing:border-box; height:40px; border-radius:9px; border:2px solid var(--ink); background:rgba(38,13,2,0.42); display:flex; align-items:center; justify-content:center; }
+.pr-grid button img { width:32px; height:32px; object-fit:contain; pointer-events:none; }
+.pr-grid button:hover { background:rgba(255,244,214,0.25); }
+.pr-grid button.on { background:var(--sun); box-shadow:0 0 0 2px var(--paper); }
+.pr-who { margin:7px 0 2px; padding:7px 8px; border-radius:10px; background:var(--paper); color:var(--ink); border:2px solid var(--ink); }
+.pr-who h4 { margin:0 0 3px; font-size:16px; font-weight:bold; letter-spacing:.06em; }
+.pr-who p { margin:3px 0 0; font-size:12px; line-height:1.35; }
+.pr-who p b { font-size:13px; }
+.pr-k { display:inline-block; min-width:16px; text-align:center; margin-right:5px; padding:0 3px; border-radius:5px; font:bold 12px/1.4 'Bungee','Huninn',sans-serif; color:var(--paper); background:var(--ink); }
+.pr-l { margin:8px 0 3px; font-size:12px; color:#ffe2a8; letter-spacing:.06em; display:flex; justify-content:space-between; }
+.pr-l i { font-style:normal; opacity:.8; }
+.pr-opts { display:flex; gap:4px; }
+.pr-opts button { all:unset; cursor:pointer; box-sizing:border-box; flex:1; text-align:center; padding:5px 1px; font-size:13px; white-space:nowrap; color:var(--ink); background:var(--paper);
+  border:2px solid var(--ink); border-radius:9px; box-shadow:0 3px 0 var(--ink); transition:transform .08s, box-shadow .08s; }
+.pr-opts button:hover { filter:brightness(1.06); }
+.pr-opts button.on { background:var(--sun); transform:translateY(2px); box-shadow:0 1px 0 var(--ink); font-weight:bold; }
+.pr-tip { margin:8px 0 0; font-size:12px; line-height:1.45; color:#ffe9c4; opacity:.92; }
+.pr-end { display:flex; gap:6px; margin-top:9px; }
+.pr-end button { all:unset; cursor:pointer; box-sizing:border-box; flex:1; text-align:center; padding:7px 2px; font-size:13px; border-radius:10px; border:2px solid var(--ink); box-shadow:0 3px 0 var(--ink); color:var(--ink); background:var(--paper); }
+.pr-end button:last-child { color:#fff; background:linear-gradient(180deg,#e0472a,#b82a14); }
+.pr-end button:active, .pr-opts button:active { transform:translateY(3px); box-shadow:0 0 0 var(--ink); }
 /* ══ 30 秒上手（前導說明，2026-12）：5 張自動播的卡，跟等待室同一套木牌 ══ */
 .ob { position:fixed; left:0; top:0; right:0; bottom:0; z-index:30; display:none; align-items:center; justify-content:center; box-sizing:border-box;
   background:rgba(12,4,0,0.74); font-family:'Huninn','Microsoft JhengHei','Noto Sans TC',sans-serif; }
@@ -817,6 +859,13 @@ html.bbq-touch .wr-invite { min-height:44px; }
 </head>
 <body>
 <!-- ── Lobby Overlay ─────────────────────────────── -->
+<div id="pr" class="pc-only" onmousedown="event.preventDefault()">
+  <button id="pr-tab" onclick="Lobby._prMin()" title="打開練習場面板">🎯<span>練習場</span></button>
+  <div id="pr-card">
+    <div id="pr-hd"><b>🎯 練習場</b><button onclick="Lobby._prMin()" title="收起面板">收起 ▸</button></div>
+    <div id="pr-body"></div>
+  </div>
+</div>
 <div id="lobby-overlay">
   <div class="lobby-embers"><i style="left:6%;--dx:30px;animation-duration:9s;animation-delay:0s"></i><i style="left:14%;--dx:-20px;animation-duration:11s;animation-delay:3s"></i><i style="left:23%;--dx:40px;animation-duration:8s;animation-delay:5s"></i><i style="left:31%;--dx:-30px;animation-duration:12s;animation-delay:1s"></i><i style="left:42%;--dx:20px;animation-duration:10s;animation-delay:6s"></i><i style="left:51%;--dx:-40px;animation-duration:9s;animation-delay:2s"></i><i style="left:60%;--dx:30px;animation-duration:13s;animation-delay:4s"></i><i style="left:68%;--dx:-20px;animation-duration:8s;animation-delay:7s"></i><i style="left:77%;--dx:40px;animation-duration:11s;animation-delay:1.5s"></i><i style="left:86%;--dx:-30px;animation-duration:10s;animation-delay:5.5s"></i><i style="left:94%;--dx:20px;animation-duration:12s;animation-delay:3.5s"></i><i style="left:37%;--dx:10px;animation-duration:14s;animation-delay:8s"></i></div>
   <!-- Screen: Landing -->
@@ -833,6 +882,7 @@ html.bbq-touch .wr-invite { min-height:44px; }
         <button class="ld-btn ld-host" onclick="Lobby.showCreate()">🏠 開房間</button>
         <button class="ld-btn ld-join" onclick="Lobby.showJoin()">🚪 加入房間</button>
       </div>
+      <button class="ld-btn ld-prac pc-only" onclick="Lobby.showPractice()">🎯 練習場<small>試招式、大絕　不計時、不會輸</small></button>
       <div class="ld-sub">
         <button onclick="Lobby.showOb()">📖 怎麼玩</button>
         <button onclick="openAnimModal()">🎬 烤肉動畫</button>
@@ -1290,10 +1340,31 @@ const BBQ_DROP={wait:1.4,fall:0.85,hold:3}; window.BBQ_DROP=BBQ_DROP;
 const BBQ_GHOST={cd:3.5,aiCd:4.5,aiCdR:1.5,need:3,r:80}; window.BBQ_GHOST=BBQ_GHOST;
 // S 技能：香菇往前瞬移的距離、豆腐啟動震波的半徑 / 力道
 const BBQ_SK={mushTp:190,tofuR:95,tofuF:90,tofuEnd:85,baconR:115,baconF:130,baconH:8,sauryW:46}; window.BBQ_SK=BBQ_SK;
-// 一般難度的 AI 有多接近困難（0 = 以前的一般、1 = 跟困難一樣）；簡單 / 困難不受影響
-// push = 一般 / 困難 AI 的推力倍數（簡單不變）
-const BBQ_AI={mid:0.6,push:1.2}; window.BBQ_AI=BBQ_AI;
-function bbqAiV(a,d){ return d===1?a[1]+(a[2]-a[1])*BBQ_AI.mid:a[d]; }
+// AI 強度 5 級（aiLv 0–4；賽前設定那排按鈕）。這一局用的那一列複製到 BBQ_AI.cur（GameScene.init）
+//   tier = 舊的三段（0 簡單 / 1 一般 / 2 困難）：挑目標、搶道具、靠邊不亂衝這些「行為」看它（= this.aiDiff）
+//   i + f = bbqAiV([簡單,一般,困難]) 取哪裡（i 起點、f 往下一格靠多少）：躲危險 / 反應 / 放大絕的機率…
+//   push = 推力倍數（× BBQ_T.aiPush）　cd = 出手冷卻倍數（小 = 更常衝撞、更常推）
+//   cA + 0~cB = 衝撞冷卻秒數　rng = 離多近就衝　mv = 追人的加速度倍數
+const BBQ_AI={lv:[
+  {n:'🐣 新手',d:'AI 慢吞吞、推不遠',tier:0,i:0,f:0,push:0.8,cd:1.5,cA:6,cB:4,rng:200,mv:0.85},
+  {n:'🌱 簡單',d:'AI 比較少出手',tier:0,i:0,f:0,push:1,cd:1,cA:6,cB:4,rng:200,mv:1},
+  {n:'🔥 一般',d:'剛剛好',tier:1,i:1,f:0.6,push:1.2,cd:1,cA:3.5-1.5*0.6,cB:3-0.6,rng:165+35*0.6,mv:1},
+  {n:'💀 困難',d:'AI 更常出手、推更遠',tier:2,i:2,f:0,push:1.35,cd:0.85,cA:2,cB:2,rng:200,mv:1},
+  {n:'👹 魔王',d:'AI 又快又重',tier:2,i:2,f:0,push:1.6,cd:0.65,cA:2,cB:2,rng:230,mv:1.15}],
+  cur:null};
+BBQ_AI.cur=Object.assign({},BBQ_AI.lv[2]); window.BBQ_AI=BBQ_AI;
+// 開局資料 → 第幾級：有 aiLv 用 aiLv；只有舊的 aiDiff（0 / 1 / 2）→ 簡單 / 一般 / 困難
+function bbqAiLvOf(d){ let v=(d&&d.aiLv!=null)?d.aiLv:[1,2,3][(d&&d.aiDiff!=null)?d.aiDiff:1]; v=(v==null||isNaN(v))?2:(v|0); return Math.max(0,Math.min(BBQ_AI.lv.length-1,v)); }
+function bbqAiV(a){ const c=BBQ_AI.cur; return c.f?a[c.i]+(a[c.i+1]-a[c.i])*c.f:a[c.i]; }
+// 練習場（首頁「🎯 練習場」，只有電腦）：GameScene 的 data.practice=true。不存檔，面板（Lobby._prRender）直接改這個物件
+//   ck 角色　mode 木樁：0 不動 / 1 會走不出手 / 2 會還手（強度 lv = BBQ_AI.lv 第幾級）
+//   heat 木樁熟度固定在幾 %（-1 = 不固定）　cd 1 = S 冷卻最多 1 秒　n 木樁幾隻
+const BBQ_PR={ck:'pork',mode:0,heat:50,cd:1,lv:2,n:3}; window.BBQ_PR=BBQ_PR;
+// 練習場裡復活快一點（等 0.5 + 掉 0.85 + 站穩 0.8）；離開 / 開一般的局就還原
+function bbqPrDrop(on){
+  if(on){ if(!window._prDrop) window._prDrop=Object.assign({},BBQ_DROP); BBQ_DROP.wait=0.5; BBQ_DROP.hold=0.8; }
+  else if(window._prDrop){ Object.assign(BBQ_DROP,window._prDrop); window._prDrop=null; }
+}
 function bbqDropAir(t){ return Math.max(0,(t||0)-BBQ_DROP.hold); }   // 還要幾秒才落地（0 = 已經在地上）
 function bbqDropHid(t){ return (t||0)>BBQ_DROP.fall+BBQ_DROP.hold; } // 還在等光柱（人還沒出現）
 function bbqDropHold(t){ return (t>0&&t<=BBQ_DROP.hold)?t/BBQ_DROP.hold:0; } // 落地後站穩：還剩幾成（0 = 不是在站穩）
@@ -1617,7 +1688,7 @@ class TeamScene extends Phaser.Scene {
       }
       // 再來一局：沿用房主上一局在這個畫面選的設定（熱源 / 難度 / 道具 / AI 戰術 / AI 的隊伍）。模式、人數一律看等待室
       const L=data.rematch&&window.MP.isHost&&window.MP._lastSetup;
-      if(L){ ['heatMode','aiDiff','itemRate','aiStyle'].forEach(k=>{ if(L[k]!=null) data[k]=L[k]; });
+      if(L){ ['heatMode','aiDiff','aiLv','itemRate','aiStyle'].forEach(k=>{ if(L[k]!=null) data[k]=L[k]; });
         this.participants.forEach(p=>{ if(!p.isPlayer&&L.teams&&L.teams[p.id]) p.team=L.teams[p.id]; }); }
     } else {
       // 單人模式：玩家 + AI 隨機選角
@@ -1733,11 +1804,18 @@ class TeamScene extends Phaser.Scene {
     }
     if(!this.mpMode){ _cntBtns.forEach((b,j)=>b.set(j+1===(this.gameData.enemyCnt||2))); showCnt(this.gameData.enemyCnt||2); }
     // AI 難度
-    const dfHint=rowLbl(rowY[2],'AI 難度'), DFD=['AI 比較少衝刺','剛剛好','AI 會挑時機圍攻'];
-    const _diffColors=[0x3a8a2a,0xe0601a,0xb01a1a];
-    const _diffBtns=['🌱 弱','🔥 中','💀 強'].map((dl,di)=>mkBtn(bx0+40+di*90,rowY[2],82,34,dl,_diffColors[di],()=>{
-      this.gameData.aiDiff=di; _diffBtns.forEach((b,j)=>b.set(j===di)); dfHint.setText(DFD[di]); this._sendSetup(); },14));
-    const _dfShow=()=>{ const di=this.gameData.aiDiff??1; _diffBtns.forEach((b,j)=>b.set(j===di)); dfHint.setText(DFD[di]||''); };
+    // 5 級（BBQ_AI.lv）。沒指定 → 上次選的（localStorage bbq_ailv；連線只有房主記）→ 一般
+    if(this.gameData.aiLv==null){ let v=2; const od=this.gameData.aiDiff;
+      if(od!=null&&od!==1) v=bbqAiLvOf({aiDiff:od});
+      else if(!_ro){ try{ const n=parseInt(localStorage.getItem('bbq_ailv'),10); if(n>=0&&n<BBQ_AI.lv.length) v=n; }catch(e){} }
+      this.gameData.aiLv=v; }
+    this.gameData.aiDiff=BBQ_AI.lv[bbqAiLvOf(this.gameData)].tier;
+    const dfHint=rowLbl(rowY[2],'AI 強度');
+    const _diffColors=[0x3a86c8,0x3a8a2a,0xe0601a,0xb01a1a,0x7a2a9a];
+    const _diffBtns=BBQ_AI.lv.map((L,di)=>mkBtn(bx0+33+di*70,rowY[2],66,34,L.n,_diffColors[di],()=>{
+      this.gameData.aiLv=di; this.gameData.aiDiff=L.tier; try{ localStorage.setItem('bbq_ailv',''+di); }catch(e){}
+      _diffBtns.forEach((b,j)=>b.set(j===di)); dfHint.setText(L.d); this._sendSetup(); },13));
+    const _dfShow=()=>{ const di=bbqAiLvOf(this.gameData); _diffBtns.forEach((b,j)=>b.set(j===di)); dfHint.setText(BBQ_AI.lv[di].d); };
     _dfShow();
     // 道具頻率
     if(this.gameData.itemRate==null) this.gameData.itemRate=1; // 0=少 1=正常 2=多
@@ -1849,13 +1927,13 @@ class TeamScene extends Phaser.Scene {
   _sendSetup(){
     if(!(this.mpMode&&window.MP&&window.MP.isHost&&window.MP.socket)) return;
     const d=this.gameData, tm={}; this.participants.forEach(p=>{ if(!p.isPlayer) tm[p.id]=p.team||'none'; });
-    window.MP.socket.emit('game_event',{type:'setup',heatMode:d.heatMode||'fire',aiDiff:d.aiDiff??1,itemRate:d.itemRate??1,
+    window.MP.socket.emit('game_event',{type:'setup',heatMode:d.heatMode||'fire',aiDiff:d.aiDiff??1,aiLv:bbqAiLvOf(d),itemRate:d.itemRate??1,
       ai:this.participants.filter(p=>!p.isPlayer).map(p=>p.charKey),tm});
   }
   _applySetup(ev){
     if(!this.mpMode||(window.MP&&window.MP.isHost)||this._starting) return;
     const d=this.gameData;
-    if(ev.heatMode) d.heatMode=ev.heatMode; if(ev.aiDiff!=null) d.aiDiff=ev.aiDiff; if(ev.itemRate!=null) d.itemRate=ev.itemRate;
+    if(ev.heatMode) d.heatMode=ev.heatMode; if(ev.aiDiff!=null) d.aiDiff=ev.aiDiff; if(ev.aiLv!=null) d.aiLv=ev.aiLv; else if(ev.aiDiff!=null) d.aiLv=bbqAiLvOf({aiDiff:ev.aiDiff}); if(ev.itemRate!=null) d.itemRate=ev.itemRate;
     if(this._setupShow) this._setupShow();
     if(Array.isArray(ev.ai)){ const hu=this.participants.filter(p=>p.isPlayer);
       const ai=ev.ai.map((k,i)=>{ const c=CHARS.find(x=>x.key===k)||CHARS[0]; return {id:'ai'+i,name:'AI '+(i+1),charKey:c.key,char:c,team:(ev.tm&&ev.tm['ai'+i])||'none',isPlayer:false}; });
@@ -1952,7 +2030,7 @@ class TeamScene extends Phaser.Scene {
     const teamsData=this.participants.map(p=>({id:p.id,team:p.team||'none',isPlayer:p.isPlayer}));
     if(this.mpMode&&window.MP&&window.MP.socket&&window.MP.isHost){
       const tm={}; this.participants.forEach(p=>{ if(!p.isPlayer) tm[p.id]=p.team||'none'; });
-      window.MP._lastSetup={heatMode:d.heatMode,aiDiff:d.aiDiff,itemRate:d.itemRate,aiStyle:d.aiStyle,gameMode:this.gameMode,teams:tm}; // 「再來一局」用
+      window.MP._lastSetup={heatMode:d.heatMode,aiDiff:d.aiDiff,aiLv:d.aiLv,itemRate:d.itemRate,aiStyle:d.aiStyle,gameMode:this.gameMode,teams:tm}; // 「再來一局」用
       // 主機：廣播 team_confirmed，然後自己也進遊戲
       window.MP.socket.emit('game_event',{type:'team_confirmed',teams:teamsData});
     }
@@ -2186,6 +2264,7 @@ class TeamScene extends Phaser.Scene {
       level:d.level,
       enemyCnt:this.mpMode?this.participants.filter(p=>!p.isPlayer).length:(d.enemyCnt||2),
       aiDiff:d.aiDiff??1,
+      aiLv:d.aiLv,
       itemRate:d.itemRate??1,
       heatMode:d.heatMode||'fire',
       aiStyle:d.aiStyle||null,
@@ -2912,10 +2991,10 @@ const BBQ_EMOTES=['😂','😡','👍','😭'];
 const BBQ_AWARDS=[['self',2,'🕳 自由落體王',1],['cook',2,'🔥 烤焦王',1],['whiff',4,'💨 空氣拳王',1],['rev',2,'⚔ 記仇王',0],['gh',2,'👻 怨靈',0],['crn',1,'🗡 弒君者',0],['took',9,'🧲 人肉沙包',1],['ko',4,'💀 清場王',0],['hit',8,'🥊 撞人狂',0]];
 class GameScene extends Phaser.Scene {
   constructor(){ super('Game'); }
-  init(data){ this.charData=data.char||this.charData||CHARS[0]; this.levelData=data.level||this.levelData||LEVELS[0]; this.enemyCnt=data.enemyCnt??2; this.aiDiff=data.aiDiff??1; this.itemRate=data.itemRate??1; this.humans=data.humans||[]; this.aiKeys=data.aiKeys||null;
+  init(data){ this.charData=data.char||this.charData||CHARS[0]; this.levelData=data.level||this.levelData||LEVELS[0]; this.enemyCnt=data.enemyCnt??2; this.aiLv=bbqAiLvOf(data); BBQ_AI.cur=Object.assign({},BBQ_AI.lv[this.aiLv]); this.aiDiff=BBQ_AI.cur.tier; this.itemRate=data.itemRate??1; this.humans=data.humans||[]; this.aiKeys=data.aiKeys||null;
     this.netRole=(data.multiplay&&window.MP&&window.MP.enabled&&window.MP.socket)?(window.MP.isHost?'host':'client'):null; // 房主當裁判
     if(this.netRole==='client') this.enemyCnt=0; // 客戶端不自己跑 AI，只顯示房主送來的戰場
-     this.aiStyle=data.aiStyle||null; this.heatMode=data.heatMode||(()=>{ try{ return localStorage.getItem('bbq_heatmode')||'fire'; }catch(e){ return 'fire'; } })(); this.multiplay=data.multiplay||false; this.syncTimer=0; this.gameMode=data.gameMode||'individual'; this.playerTeam=data.playerTeam||'none'; this.aiTeams=(data.teams||[]).reduce((m,t)=>{m[t.id]=t.team||'none';return m;},{}); this._teamLabels=null; }
+     this.aiStyle=data.aiStyle||null; this.heatMode=data.heatMode||(()=>{ try{ return localStorage.getItem('bbq_heatmode')||'fire'; }catch(e){ return 'fire'; } })(); this.multiplay=data.multiplay||false; this.practice=!!data.practice&&!this.multiplay; this.syncTimer=0; this.gameMode=data.gameMode||'individual'; this.playerTeam=data.playerTeam||'none'; this.aiTeams=(data.teams||[]).reduce((m,t)=>{m[t.id]=t.team||'none';return m;},{}); this._teamLabels=null; }
 
   create(){
     bbqFitCam(this);
@@ -2923,6 +3002,11 @@ class GameScene extends Phaser.Scene {
     this.heat=0; this._heatLog={}; this.alive=true; this.pushCD=0; this.timeLeft=Math.round(this.levelData.timer*BBQ_T.timeMul);
     this.lastDir={x:1,y:0}; this.firePhase=0; this.pushWas=false; this.wobbleTween=null; this.dashState=null; this.dashTrail=[];
     this.fx=bbqFx(); // 場地效果開關
+    // 練習場：沒有火 / 道具 / 隨機事件 / 待著會熟，只留撞人的規則；大絕開局就滿
+    bbqPrDrop(this.practice);
+    if(this.practice) this.fx=Object.assign({},this.fx,{fire:false,oilFire:false,items:false,soy:false,lemon:false,skewer:false,iceDrop:false,flare:false,holes:false,shrink:false,tilt:false,fork:false,
+      passiveHeat:false,coolZone:false,stillBurn:false,heatPower:false,heatXfer:true,heatKnock:true,clash:true,respawn:true,ultOrb:true,ultStart:true});
+    try{ if(typeof Lobby!=='undefined'&&Lobby._prShow) Lobby._prShow(!!this.practice); }catch(e){ console.error('[practice]',e); }
     this.stats={pushes:0,hits:0,kos:0,pushed:0}; // 本局統計（結算顯示）
     this._resultShown=false; this._leaving=false; this._burn=0; this._bumpT=0; this._ghostT=0; this.deaths=0;
     this.pours=[]; this.drops=[]; this.zones=[]; this._zoneMul=1; this._fireMul=1; // 醬油/檸檬、火力全開
@@ -3179,6 +3263,7 @@ class GameScene extends Phaser.Scene {
 
     this.time.addEvent({delay:1000,loop:true,callback:()=>{
       if(!this.alive) return;
+      if(this.practice) return; // 練習場不計時
       this.timeLeft--;
       if(this.timeLeft===20&&window.BBQMusic) BBQMusic.setIntensity(1); // 最後 20 秒：音樂加速
       if(this.timeLeft===20&&this.fx&&(this.fx.fire||this.heatMode!=='fire')){ this._fireMul=1.35;
@@ -4437,8 +4522,20 @@ class GameScene extends Phaser.Scene {
     t.setVisible(true).setPosition(x+12,y-top-1+b*1.5).setAngle(15+b*4);
   }
   // 右上角計時：最後 10 秒變金色、寫「分數 ×2」
+  // 練習場：每一步把「會讓這局結束 / 變難練」的東西壓回去
+  _prTick(dt){
+    const P=BBQ_PR, L=Math.max(2,BBQ_T.lives);
+    this.lives=L; this.ultOrbTimer=5;                 // 不會變鬼魂；不生能量球（AI 也就集不滿大絕）
+    if(this.ultCharge<this.ultMax&&!this.ultCinema&&!this.ultState){ this._prUT=(this._prUT||0)+dt;
+      if(this._prUT>=1.2){ this._prUT=0; this.ultCharge=this.ultMax; try{ this.updateUltUI(); }catch(e){} } } // 大絕放完 1.2 秒補滿
+    else this._prUT=0;
+    if(P.cd&&this.abilityCD>1) this.abilityCD=1;      // S 冷卻最多 1 秒
+    this.enemies.forEach(e=>{ if(e.remote) return; e.lives=L; e.ultCharge=0;
+      if(P.heat>=0&&e.alive&&!e.isGhost&&!(e._dropT>0)) e.heat=P.heat; });
+  }
   _timerShow(tl){
     const t=this.timerTxt; if(!t||!t.scene) return;
+    if(this.practice){ t.setText('🎯 練習場').setColor('#ffcc66').setScale(1).setX(846); return; }
     const x2=tl<=BBQ_T.x2T&&tl>0;
     t.setText((x2?'⚡×2　':'')+tl+'s').setColor(x2?'#ffd84a':'#ffcc66').setScale(x2?1+0.07*Math.abs(Math.sin(this.time.now*0.008)):1);
   }
@@ -4531,6 +4628,7 @@ class GameScene extends Phaser.Scene {
   // 右側即時排行榜（烤盤外的右邊空白）
   _drawScoreboard(dt){
     this._sbT=(this._sbT||0)-dt; if(this._sbT>0) return; this._sbT=0.25; this._refreshFeed();
+    if(this.practice) return;
     if(!this._sbTxt||!this._sbTxt[0]||!this._sbTxt[0].scene){ // 上一局的物件已被銷毀 → 重建
       this._sbTxt=[];
       this._sbTitle=this.add.text(W-10,112,'排行',{fontSize:'13px',color:'#ffcc66',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:3}).setOrigin(1,0.5).setDepth(30);
@@ -5383,7 +5481,9 @@ class GameScene extends Phaser.Scene {
     this._buildKeyBar();
     this.input.keyboard.on('keydown-H',()=>{ if(!this._introOpen) this._helpReq=true; }); // 用事件，快速點按也收得到
     ['ONE','TWO','THREE','FOUR'].forEach((k,i)=>{ this.input.keyboard.on('keydown-'+k,()=>this._emoteKey(i+1)); this.input.keyboard.on('keydown-NUMPAD_'+k,()=>this._emoteKey(i+1)); }); // 快捷表情
-    if(!window._bbqIntroSeen&&!this.multiplay) this._showIntro(true);
+    if(!window._bbqIntroSeen&&!this.multiplay&&!this.practice) this._showIntro(true);
+    if(this.practice){ const _k=this.charData.key, _un=(typeof Lobby!=='undefined'&&Lobby._UN&&Lobby._UN[_k])||'大絕';
+      this._banner('🎯 練習場 — '+this.charData.name,'S '+this.charData.ability+'　D '+_un+'　（右邊可以換角色、調木樁）',true); }
     // 連線模式沒有說明卡：開場用橫幅提示按鍵（每個人自己顯示，不廣播）
     if(this.multiplay) this.time.delayedCall(700,()=>{ if(this.sys&&this.sys.isActive()) this._banner('🎮 操作方式',bbqTK('↑↓←→ 移動・A 衝撞・S 技能・D 大絕（集滿 3 格）・1–4 表情','🕹 左邊搖桿移動・A 衝撞・S 技能・D 大絕（集滿 3 格）・😀 表情'),true); });
   }
@@ -6898,6 +6998,7 @@ class GameScene extends Phaser.Scene {
     const dt=delta/1000;
     if(Phaser.Input.Keyboard.JustDown(this.keys.restart)&&!this.multiplay){this.scene.restart();return;}
     if(Phaser.Input.Keyboard.JustDown(this.keys.back)){
+      if(this.practice){ if(typeof Lobby!=='undefined') Lobby.exitPractice(); return; }
       if(this.netRole){ this._netLeave(); return; }
       window.setTimeout(()=>{createGame();},16);
       return;
@@ -7412,6 +7513,7 @@ class GameScene extends Phaser.Scene {
     }
     this._tiltVisual();
 
+    if(this.practice) this._prTick(dt);
     // AI
     this.enemies.forEach((e,i)=>{
       if(!e.alive){
@@ -7427,7 +7529,7 @@ class GameScene extends Phaser.Scene {
         if(e._rsPos&&e._dropT<=_H&&!this._spotOk(e._rsPos)&&!(this.time.now<(e._rsMvT||0))){ e._rsMvT=this.time.now+600; e._rsPos=this._pickSafeSpot(); this._respawnBeacon(0,0,e._rsPos.x,e._rsPos.y,750,true); } // 站穩的地方破洞 / 剝落了 → 換位置
         if(e._rsPos){ e.x=e._rsPos.x; e.y=e._rsPos.y; }
         if(_b>_H&&e._dropT<=_H) this._dropLand(e.x,e.y,false,e.anim);
-        if(e._dropT<=0){ e._rsPos=null; e._ghostT=BBQ_T.inv; e.stunTimer=0; } // 可以動了：無敵從這裡開始算
+        if(e._dropT<=0){ e._rsPos=null; e._ghostT=this.practice?0.4:BBQ_T.inv; e.stunTimer=0; } // 可以動了：無敵從這裡開始算
         return;
       }
       if((e.capsaicinTimer||0)>0) e.capsaicinTimer=Math.max(0,e.capsaicinTimer-dt);
@@ -7445,6 +7547,8 @@ class GameScene extends Phaser.Scene {
       const sSlow=this.enemyCC.slow>0?0.5:1.0;
       // 難度決定積極度與反應品質，速度固定
       const diff=this.aiDiff??1;
+      const _prD=(this.practice&&!e.remote)?BBQ_PR.mode:2; // 練習場的木樁（一般的局永遠是 2 → 下面都不會進去）
+      if(_prD<2){ e.chargeTimer=1.5; e.pushTimer=1.5; e._dodgeT=0; e.charging=false; if(_prD===0){ e.vx*=0.8; e.vy*=0.8; } }
       // 選追擊目標：全部生存者（玩家 + 其他 AI）
       const allLive=[
         ...((this._pOut||this._dropT>0)?[]:[{x:this.p.x,y:this.p.y,isPlayer:true,heat:this.heat,ref:null,idx:-1}]),
@@ -7539,8 +7643,8 @@ class GameScene extends Phaser.Scene {
         e._onIcePrev=false; e._iceSlipTimer=0;
       }
       // 衝刺：難度決定頻率，速度固定 4.5
-      const chargeCd=(diff===0?6+Math.random()*4:diff===1?(3.5-1.5*BBQ_AI.mid)+Math.random()*(3-BBQ_AI.mid):2+Math.random()*2)*({aggro:0.6,pack:0.9,camper:1.3}[tac]||1);
-      const _chRange=tac==='aggro'?230:tac==='pack'?150:tac==='camper'?(e._opp?180:0):(diff===1?165+35*BBQ_AI.mid:200);
+      const _ac=BBQ_AI.cur, chargeCd=(_ac.cA+Math.random()*_ac.cB)*_ac.cd*({aggro:0.6,pack:0.9,camper:1.3}[tac]||1);
+      const _chRange=tac==='aggro'?230:tac==='pack'?150:tac==='camper'?(e._opp?180:0):_ac.rng;
       if(!onIceTrail){
       const _nearEdge=Math.min(e.x-G.x,G.x+G.w-e.x,e.y-G.y,G.y+G.h-e.y)<(this.shrinkPad||0)+95||(_gCore>0&&Math.hypot(e.x-(G.x+G.w/2),e.y-(G.y+G.h/2))<_gCore+95);
       if(e.chargeTimer<=0&&edist<_chRange&&!onOil&&!e._inHot&&!(diff>0&&_nearEdge)){ // 中/強：靠邊時不亂衝刺
@@ -7553,18 +7657,18 @@ class GameScene extends Phaser.Scene {
         e.chargeTime-=dt;
         e.vx=e.chDx*4.5; e.vy=e.chDy*4.5;
         if(e.chargeTime<=0){e.charging=false; e.vx*=0.25; e.vy*=0.25; e._openUntil=this.time.now+BBQ_T.openMs;}
-      } else if(edist>52&&!onOil&&!e.remote){
+      } else if(edist>52&&!onOil&&!e.remote&&_prD!==0){
         let gx=tgt.x, gy=tgt.y;
         if(tac==='pack'&&edist>90){ // 圍剿：從「中心那一側」分散包抄，推的方向是往外
           const base=Math.atan2(tgt.y-(G.y+G.h/2),tgt.x-(G.x+G.w/2))+Math.PI, a=base+((e._packSlot||0)-1)*0.9;
           gx=tgt.x+Math.cos(a)*78; gy=tgt.y+Math.sin(a)*78;
         }
         const gdx=gx-e.x, gdy=gy-e.y, gd=Math.hypot(gdx,gdy)||1;
-        const K=tac==='aggro'?0.27:tac==='pack'?0.23:tac==='camper'?(e._opp?0.24:0.05):0.20;
+        const K=(tac==='aggro'?0.27:tac==='pack'?0.23:tac==='camper'?(e._opp?0.24:0.05):0.20)*_ac.mv;
         e.vx+=(gdx/gd)*K;
         e.vy+=(gdy/gd)*K;
       }
-      if(!e.charging&&!onOil&&!e.remote) this._aiBrain(e,diff,dt);
+      if(!e.charging&&!onOil&&!e.remote&&_prD!==0) this._aiBrain(e,diff,dt);
       const espd=Math.hypot(e.vx,e.vy)||1;
       const capSlow=(e.capsaicinTimer||0)>0?0.25:1.0;
       const _eAE=e.activeEffects||{};
@@ -7584,17 +7688,17 @@ class GameScene extends Phaser.Scene {
       if(e.remote){ e.vx=_v0x; e.vy=_v0y; this._remoteControl(e,dt); } // 遠端真人：只聽他的按鍵。以前 AI 的轉向力會殘留（能量球出現就被吸過去約 30px/秒、縮圈後靠邊被往中間推約 75px/秒）→ 朋友覺得「角色很難動」
       }
       // 推人：找最近對象（玩家或其他 AI 都算）
-      const pushCd=bbqAiV([6.0,4.5,3.0],diff)*({aggro:0.6,pack:0.9,camper:1.2}[tac]||1);
+      const pushCd=bbqAiV([6.0,4.5,3.0],diff)*_ac.cd*({aggro:0.6,pack:0.9,camper:1.2}[tac]||1);
       const _clm=e.remote?this._rClaim(e,allLive):null; // 加入的人在自己畫面上撞到的人（合理範圍內就採用）
       if((e.pushTimer<=0||_clm)&&(!e.charging||e.remote)&&(!e.remote||e._dashT>0||_clm)&&!e._inHot){ // 黏在醬油裡不能推；遠端真人：衝撞的整段路上都判定
         const _pl=allLive.filter(t=>!(t.isPlayer?this._ghostT>0:(t.ref&&t.ref._ghostT>0))); // 無敵的人不算（以前最近的人剛好無敵 → 旁邊的人也撞不到）
         const pTgt=_clm||(_pl.length?_pl:allLive).reduce((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)<=Math.hypot(b.x-e.x,b.y-e.y)?a:b);
         const pd=_clm?(Math.hypot(pTgt.x-e.x,pTgt.y-e.y)||1):Math.hypot(pTgt.x-e.x,pTgt.y-e.y);
         if((_clm||pd<((e.activeEffects&&e.activeEffects.garlic>0)?54:(e.remote?BBQ_T.hitR:44)))&&!(pTgt.isPlayer&&this._ghostT>0)&&!(pTgt.ref&&pTgt.ref._ghostT>0)&&(!(e._ghostT>0)||e.remote)){ // 復活無敵中不被推；AI 無敵中不推，真人可以（撞到就結束無敵）
-          e.pushTimer=pushCd+Math.random()*2; if(e.remote) e._dashHit=1; if(e._ghostT>0) e._ghostT=0.01;
+          e.pushTimer=pushCd+Math.random()*2*_ac.cd; if(e.remote) e._dashHit=1; if(e._ghostT>0) e._ghostT=0.01;
           const pnx=(pTgt.x-e.x)/pd, pny=(pTgt.y-e.y)/pd;
           const _eGarlicBst=(e.activeEffects&&e.activeEffects.garlic>0)?2.0:1.0;
-          const pForce=(e.remote?BBQ_T.push*(e.weight||1):BBQ_T.aiPush*(diff>0?BBQ_AI.push:1))*((this.fx&&this.fx.heatPower)?Math.min(2.0,1+e.heat/100*1.5):1)*_eGarlicBst*((e.activeEffects&&e.activeEffects.foil>0)?BBQ_T.foilPush:1); // 穿鋁箔時推力打折 // 真人推力跟玩家一樣看重量 // 越熟推越大力（開關，跟玩家一致）、大蒜加成
+          const pForce=(e.remote?BBQ_T.push*(e.weight||1):BBQ_T.aiPush*_ac.push)*((this.fx&&this.fx.heatPower)?Math.min(2.0,1+e.heat/100*1.5):1)*_eGarlicBst*((e.activeEffects&&e.activeEffects.foil>0)?BBQ_T.foilPush:1); // 穿鋁箔時推力打折 // 真人推力跟玩家一樣看重量 // 越熟推越大力（開關，跟玩家一致）、大蒜加成
           if(pTgt.isPlayer){
               // foil 反彈：玩家有 foil → 任何 AI 推擊都反彈，AI 被彈回
               if(this.activeEffects.foil>0){
@@ -10470,6 +10574,64 @@ const Lobby = {
   },
 
   showLanding() { this._show('screen-landing'); },
+
+  // ── 練習場（只有電腦）：直接開一局 data.practice=true 的 GameScene；設定在 BBQ_PR，面板 #pr 在比賽畫面右邊 ──
+  _prChar() { const cs = this._getChars(); return cs.find(c => c.key === BBQ_PR.ck) || cs[0]; },
+  _prData() { return { char: this._prChar(), level: (typeof LEVELS !== 'undefined' ? LEVELS[0] : null), enemyCnt: BBQ_PR.n, aiLv: BBQ_PR.lv, heatMode: 'fire', practice: true }; },
+  _prScene() { try { const sc = gameInstance && gameInstance.scene.getScene('Game'); return (sc && sc.practice && sc.sys.isActive()) ? sc : null; } catch (e) { return null; } },
+  showPractice(ck) {
+    if (ck) BBQ_PR.ck = ck;
+    document.getElementById('lobby-overlay').classList.add('hidden');
+    if (gameInstance) { try { gameInstance.scene.getScenes(true).forEach(sc => gameInstance.scene.stop(sc.scene.key)); } catch (e) { console.error('[practice]', e); } }
+    window._PENDING_GAME_START = { scene: 'Game', data: this._prData() };
+    createGame();
+  },
+  _prRestart() { const sc = this._prScene(); if (sc) { try { sc.scene.restart(this._prData()); } catch (e) { console.error('[practice]', e); } } },
+  // 面板按鈕：換角色 / 木樁數量 → 重開；其他馬上生效
+  _prSet(k, v) {
+    if (BBQ_PR[k] === v) return; BBQ_PR[k] = v;
+    const sc = this._prScene();
+    if (k === 'ck' || k === 'n') this._prRestart();
+    else if (k === 'lv' && sc) { BBQ_AI.cur = Object.assign({}, BBQ_AI.lv[v]); sc.aiLv = v; sc.aiDiff = BBQ_AI.cur.tier; try { sc.sys.settings.data.aiLv = v; } catch (e) {} }
+    this._prRender();
+  },
+  _prMin(on) { this._prMinOn = (on == null) ? !this._prMinOn : !!on; const el = document.getElementById('pr'); if (el) el.classList.toggle('min', this._prMinOn); },
+  _prShow(on) {
+    const el = document.getElementById('pr'); if (!el) return;
+    el.classList.toggle('on', !!on); if (!on) return;
+    if (this._prMinOn == null) { // 視窗太窄（面板會蓋到烤盤）→ 一開始先收起來
+      const iw = window.innerWidth, cw = Math.min(iw, window.innerHeight * 960 / 680);
+      this._prMinOn = iw - ((iw - cw) / 2 + cw * 850 / 960) < 236;
+    }
+    el.classList.toggle('min', !!this._prMinOn);
+    this._prRender();
+  },
+  _prRender() {
+    const el = document.getElementById('pr-body'); if (!el) return;
+    const P = BBQ_PR, cs = this._getChars(), c = this._prChar();
+    const q = v => (typeof v === 'string' ? "'" + v + "'" : v);
+    const opts = (k, arr) => '<div class="pr-opts">' + arr.map(([v, t, tip]) => '<button class="' + (P[k] === v ? 'on' : '') + '"' + (tip ? ' title="' + tip + '"' : '') + ' onclick="Lobby._prSet(\'' + k + '\',' + q(v) + ')">' + t + '</button>').join('') + '</div>';
+    const lv = BBQ_AI.lv[P.lv] || BBQ_AI.lv[2];
+    let h = '<div class="pr-grid">' + cs.map(x => '<button class="' + (x.key === c.key ? 'on' : '') + '" title="' + x.name + '" onclick="Lobby._prSet(\'ck\',\'' + x.key + '\')"><img src="' + this._charImg(x.key) + '" alt="' + x.name + '"></button>').join('') + '</div>';
+    h += '<div class="pr-who"><h4>' + c.name + '</h4>'
+      + '<p><span class="pr-k">S</span><b>' + (c.ability || '') + '</b><br>' + (c.abilityDesc || '') + '</p>'
+      + '<p><span class="pr-k">D</span><b>' + (this._UN[c.key] || '大絕') + '</b><br>' + (this._UD[c.key] || '') + '</p></div>';
+    h += '<div class="pr-l">木樁</div>' + opts('mode', [[0, '🪵 不動'], [1, '🚶 會走'], [2, '🤖 還手']]);
+    if (P.mode === 2) h += '<div class="pr-l">還手的強度<i>' + lv.n + '</i></div>' + opts('lv', BBQ_AI.lv.map((L, i) => [i, L.n.split(' ')[0], L.n + '：' + L.d]));
+    h += '<div class="pr-l">木樁熟度<i>越熟飛越遠</i></div>' + opts('heat', [[-1, '自然'], [0, '0%'], [50, '50%'], [90, '90%']]);
+    h += '<div class="pr-l">木樁數量</div>' + opts('n', [[1, '1 隻'], [3, '3 隻'], [5, '5 隻']]);
+    h += '<div class="pr-l">S 招式冷卻</div>' + opts('cd', [[1, '1 秒'], [0, '正常']]);
+    h += '<p class="pr-tip">D 大絕放完約 1 秒自動補滿。<br>不計時、不會輸；掉下去馬上回來。</p>';
+    h += '<div class="pr-end"><button onclick="Lobby._prRestart()">↺ 重來 R</button><button onclick="Lobby.exitPractice()">✕ 離開 Esc</button></div>';
+    el.innerHTML = h;
+  },
+  exitPractice() {
+    this._prShow(false); bbqPrDrop(false);
+    const ov = document.getElementById('lobby-overlay'); if (ov) ov.classList.remove('hidden');
+    this.showLanding();
+    const _g = gameInstance;
+    window.setTimeout(() => { if (gameInstance && gameInstance === _g) { gameInstance.destroy(true); gameInstance = null; } }, 16);
+  },
   showCreate()  { this._show('screen-create'); },
   showJoin()    { this._show('screen-join'); },
   showSingle(skipOb) {
