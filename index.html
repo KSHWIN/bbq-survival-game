@@ -11208,7 +11208,12 @@ try { Lobby._initInvite(); } catch (e) { console.error('[invite]', e); }
     const s=gameScene(); if(s&&s._notice) s._notice(Z.pref?'🔍 放大：畫面跟著你走':'🗺 全景：看整個烤盤','#ffe9c4'); });
   // 排行榜 + 擊殺訊息：照抄遊戲裡那幾行字（遊戲裡的被 zHud 藏起來了）。人多時只列前 4 名 + 自己
   function sbUpd(s){ let rows=[]; (s._sbTxt||[]).forEach(t=>{ if(t&&t.scene&&t.text) rows.push([t.text,t.style.color,1,0]); });
-    if(rows.length>5){ const me=rows.findIndex(r=>r[1]==='#ffe066'); rows=rows.slice(0,4).concat([rows[me>=4?me:4]]); }
+    const tt=s._sbTitle&&s._sbTitle.scene&&/^🟦 .* 🟥$/.test(s._sbTitle.text||'')?s._sbTitle.text:''; // 隊伍制：標題是兩隊總分
+    if(tt){ if(rows.length>4){ const me=rows.find(r=>r[1]==='#ffe066'), pick=p=>rows.filter(r=>r[0].indexOf(p)===0).slice(0,2), b=pick('🟦'), d=pick('🟥');
+        if(me&&b.indexOf(me)<0&&d.indexOf(me)<0){ const a=me[0].indexOf('🟦')===0?b:d; a[Math.max(0,a.length-1)]=me; }
+        rows=b.concat(d); }
+      rows.unshift([tt,'#ffffff',1,0]); }
+    else if(rows.length>5){ const me=rows.findIndex(r=>r[1]==='#ffe066'); rows=rows.slice(0,4).concat([rows[me>=4?me:4]]); }
     (s._feedTxt||[]).slice(0,2).forEach(t=>{ if(t&&t.scene&&t.text&&t.alpha>0.05) rows.push([t.text,t.style.color,Math.round(t.alpha*90)/100,1]); });
     const k=JSON.stringify(rows); if(k===sbEl._k) return; sbEl._k=k;
     while(sbEl.children.length<rows.length) sbEl.appendChild(document.createElement('div'));
