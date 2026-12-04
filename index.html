@@ -2027,6 +2027,10 @@ class TeamScene extends Phaser.Scene {
   _startGame(){
     if(this._starting) return; this._starting=true;
     const d=this.gameData;
+    if(this.gameMode==='team'){ // 還沒分隊的人：一個一個放進人少的那一隊（一樣多就隨機）
+      const cnt={blue:0,red:0}; this.participants.forEach(p=>{ if(cnt[p.team]!=null) cnt[p.team]++; });
+      this.participants.filter(p=>p.team!=='blue'&&p.team!=='red').sort(()=>Math.random()-0.5).forEach(p=>{ const t=cnt.blue===cnt.red?(Math.random()<0.5?'blue':'red'):(cnt.blue<cnt.red?'blue':'red'); p.team=t; cnt[t]++; });
+    }
     const teamsData=this.participants.map(p=>({id:p.id,team:p.team||'none',isPlayer:p.isPlayer}));
     if(this.mpMode&&window.MP&&window.MP.socket&&window.MP.isHost){
       const tm={}; this.participants.forEach(p=>{ if(!p.isPlayer) tm[p.id]=p.team||'none'; });
@@ -2256,6 +2260,7 @@ class TeamScene extends Phaser.Scene {
 
   _launchFromTeamData(teamsData){
     const d=this.gameData;
+    (teamsData||[]).forEach(t=>{ const p=this.participants.find(x=>x.id===t.id); if(p&&(t.team==='blue'||t.team==='red')) p.team=t.team; }); // 以房主送來的分隊為準（開始時才分隊的人）
     const myParticipant=this.participants.find(p=>p.isSelf)||this.participants.find(p=>p.isPlayer);
     const myChar=myParticipant?myParticipant.char:d.char;
     const aiTeams=(teamsData||[]).filter(p=>!p.isPlayer);
@@ -4635,11 +4640,15 @@ class GameScene extends Phaser.Scene {
       for(let i=0;i<=this.enemies.length;i++) this._sbTxt.push(this.add.text(W-10,134+i*21,'',{fontSize:'13px',color:'#ffffff',fontFamily:'sans-serif',stroke:'#000',strokeThickness:3}).setOrigin(1,0.5).setDepth(30));
     }
     const _lm=this.fx&&this.fx.respawn;
-    const list=[{name:'你',score:this.score||0,alive:this.alive&&!this._pOut,me:true,lv:this.lives,gh:this._pOut,cr:this._crown==='P'}];
-    this.enemies.forEach(e=>list.push({name:e.label,score:e.score||0,alive:e.alive,me:false,lv:e.lives,gh:e.isGhost,cr:this._crown===e}));
+    const list=[{name:'你',score:this.score||0,alive:this.alive&&!this._pOut,me:true,lv:this.lives,gh:this._pOut,cr:this._crown==='P',tm:this.playerTeam}];
+    this.enemies.forEach(e=>list.push({name:e.label,score:e.score||0,alive:e.alive,me:false,lv:e.lives,gh:e.isGhost,cr:this._crown===e,tm:e.team}));
     list.sort((a,b)=>(b.score-a.score)||((b.alive?1:0)-(a.alive?1:0)));
+    const _tmS=this.gameMode==='team'&&list.some(r=>r.tm==='blue')&&list.some(r=>r.tm==='red'); // 隊伍制：照隊伍分開（隊內還是照分數），標題寫兩隊總分
+    if(_tmS){ const sm={blue:0,red:0}, od={blue:0,red:1}; list.forEach(r=>{ if(sm[r.tm]!=null) sm[r.tm]+=r.score; });
+      list.sort((a,b)=>(od[a.tm]!=null?od[a.tm]:2)-(od[b.tm]!=null?od[b.tm]:2));
+      const tt='🟦 '+Math.round(sm.blue*10)/10+' ： '+Math.round(sm.red*10)/10+' 🟥'; if(this._sbTitle&&this._sbTitle.scene&&this._sbTitle.text!==tt) this._sbTitle.setText(tt); }
     list.forEach((r,i)=>{ const t=this._sbTxt[i]; if(!t) return;
-      t.setText((i+1)+'. '+(r.cr?'👑':'')+r.name+(_lm?' '+(r.gh?'👻':'❤'.repeat(Math.max(0,r.lv||0))):(r.alive?'':'✖'))+'  '+r.score).setColor(r.me?'#ffe066':(r.alive?'#ffffff':'#888888')).setFontStyle(r.me?'bold':'normal'); });
+      t.setText((_tmS?(r.tm==='blue'?'🟦 ':(r.tm==='red'?'🟥 ':'')):(i+1)+'. ')+(r.cr?'👑':'')+r.name+(_lm?' '+(r.gh?'👻':'❤'.repeat(Math.max(0,r.lv||0))):(r.alive?'':'✖'))+'  '+r.score).setColor(r.me?'#ffe066':(r.alive?'#ffffff':'#888888')).setFontStyle(r.me?'bold':'normal'); });
   }
 
   // ══ 手感 2：碰撞、燃燒、事件橫幅、狀態提示 ═══════════════════════
@@ -5217,8 +5226,9 @@ class GameScene extends Phaser.Scene {
     if(this._netT>0.004) return; this._netT=Math.max(-0.02,this._netT)+1/30; // 每秒 30 份（以前寫 15、但每次把零頭丟掉 → 實際只有 12 份）
     if(!this._resultShown&&!this._finishing) this._watchAiOuts(); // 上一步才出局的人：出局事件跟「他不在了」要在同一份快照裡（不然加入的人先看到人不見，下一份才有動畫）
     const R=v=>Math.round(v), st=this.stats||{};
-    const ents=[{id:'H',k:this.charData.key,n:window.MP.myNickname||'房主',x:R(this.p.x),y:R(this.p.y),h:R(this.heat),a:this.alive?1:0,g:(this._ghostT>0&&!this._pOut)?Math.max(1,Math.min(99,R(this._ghostT*10))):0,...(this._dropT>0&&!this._pOut?{dp:Math.max(1,R(this._dropT*100))}:{}),gh:this._pOut?1:0,lv:this.lives,bf:this._bfOf(this.activeEffects),pp:this.activeEffects.pepBoost>0?1:0,fo:(this.alive&&!this._pOut&&this.activeEffects.foil>0)?+this.activeEffects.foil.toFixed(1):0,...(this._pOut&&this._gp?(()=>{ const a=this._rimAim(this._gp,this._gChg?this._gCh:0); return {ga:[R(a.x),R(a.y),(this._ghostCD||0)<=0?1:0,0,this._gChg?+this._gCh.toFixed(2):-1,this._revived?-1:(this._ghHits||0)]}; })():{}),sk:this._inHotSoy?1:0,...((this.dashState&&this.dashState.active&&this.alive&&!this._pOut)?{d:[R(this.dashState.dx*10),R(this.dashState.dy*10)]}:{}),s:this.score||0,u:Math.floor(this.ultCharge||0),ab:(this.alive&&!this._pOut&&this.abilityActive)?({armor:1,glide:2,shield:3,spin:4}[this.abilityActive.type]||0):0}];
-    this.enemies.forEach((e,i)=>ents.push({id:e.pid||('a'+i),k:e.ck,n:e.label,x:R(e.x),y:R(e.y),h:R(e.heat||0),a:(e.alive||e.isGhost)?1:0,g:e._ghostT>0?Math.max(1,Math.min(99,R(e._ghostT*10))):0,...(e.alive&&e._dropT>0?{dp:Math.max(1,R(e._dropT*100))}:{}),gh:e.isGhost?1:0,lv:e.lives??0,bf:this._bfOf(e.activeEffects),pp:(e.activeEffects&&e.activeEffects.pepBoost>0)?1:0,fo:(e.alive&&!e.isGhost&&e.activeEffects&&e.activeEffects.foil>0)?+e.activeEffects.foil.toFixed(1):0,...(e.isGhost&&e._gp?(()=>{ const a=this._rimAim(e._gp,e._gChg?e._gCh:0); return {ga:[R(a.x),R(a.y),(e._gcd||0)<=0?1:0,+((e._gcd||0)/BBQ_GHOST.cd).toFixed(2),e._gChg?+e._gCh.toFixed(2):-1,e._revived?-1:(e._ghHits||0)]}; })():{}),sk:e._inHot?1:0,...((e.charging&&e.alive&&!e.isGhost)?{d:[R(((e._dashT>0?e._ddx:e.chDx)||0)*10),R(((e._dashT>0?e._ddy:e.chDy)||0)*10)]}:{}),s:e.score||0,u:(e.ultCharge||0),pc:e.remote?+(e._pushCD||0).toFixed(2):0,...(e.remote?{q:e._ack||0,qa:+((performance.now()-(e._ackAt||0))/1000).toFixed(3),sc:+Math.max(0,((e._skReady||0)-this.time.now)/1000).toFixed(1),ab:e.alive?this._rAb(e):0,
+    const _tmN=t=>this.gameMode==='team'?{tm:t==='blue'?1:(t==='red'?2:0)}:{};
+    const ents=[{id:'H',..._tmN(this.playerTeam),k:this.charData.key,n:window.MP.myNickname||'房主',x:R(this.p.x),y:R(this.p.y),h:R(this.heat),a:this.alive?1:0,g:(this._ghostT>0&&!this._pOut)?Math.max(1,Math.min(99,R(this._ghostT*10))):0,...(this._dropT>0&&!this._pOut?{dp:Math.max(1,R(this._dropT*100))}:{}),gh:this._pOut?1:0,lv:this.lives,bf:this._bfOf(this.activeEffects),pp:this.activeEffects.pepBoost>0?1:0,fo:(this.alive&&!this._pOut&&this.activeEffects.foil>0)?+this.activeEffects.foil.toFixed(1):0,...(this._pOut&&this._gp?(()=>{ const a=this._rimAim(this._gp,this._gChg?this._gCh:0); return {ga:[R(a.x),R(a.y),(this._ghostCD||0)<=0?1:0,0,this._gChg?+this._gCh.toFixed(2):-1,this._revived?-1:(this._ghHits||0)]}; })():{}),sk:this._inHotSoy?1:0,...((this.dashState&&this.dashState.active&&this.alive&&!this._pOut)?{d:[R(this.dashState.dx*10),R(this.dashState.dy*10)]}:{}),s:this.score||0,u:Math.floor(this.ultCharge||0),ab:(this.alive&&!this._pOut&&this.abilityActive)?({armor:1,glide:2,shield:3,spin:4}[this.abilityActive.type]||0):0}];
+    this.enemies.forEach((e,i)=>ents.push({id:e.pid||('a'+i),..._tmN(e.team),k:e.ck,n:e.label,x:R(e.x),y:R(e.y),h:R(e.heat||0),a:(e.alive||e.isGhost)?1:0,g:e._ghostT>0?Math.max(1,Math.min(99,R(e._ghostT*10))):0,...(e.alive&&e._dropT>0?{dp:Math.max(1,R(e._dropT*100))}:{}),gh:e.isGhost?1:0,lv:e.lives??0,bf:this._bfOf(e.activeEffects),pp:(e.activeEffects&&e.activeEffects.pepBoost>0)?1:0,fo:(e.alive&&!e.isGhost&&e.activeEffects&&e.activeEffects.foil>0)?+e.activeEffects.foil.toFixed(1):0,...(e.isGhost&&e._gp?(()=>{ const a=this._rimAim(e._gp,e._gChg?e._gCh:0); return {ga:[R(a.x),R(a.y),(e._gcd||0)<=0?1:0,+((e._gcd||0)/BBQ_GHOST.cd).toFixed(2),e._gChg?+e._gCh.toFixed(2):-1,e._revived?-1:(e._ghHits||0)]}; })():{}),sk:e._inHot?1:0,...((e.charging&&e.alive&&!e.isGhost)?{d:[R(((e._dashT>0?e._ddx:e.chDx)||0)*10),R(((e._dashT>0?e._ddy:e.chDy)||0)*10)]}:{}),s:e.score||0,u:(e.ultCharge||0),pc:e.remote?+(e._pushCD||0).toFixed(2):0,...(e.remote?{q:e._ack||0,qa:+((performance.now()-(e._ackAt||0))/1000).toFixed(3),sc:+Math.max(0,((e._skReady||0)-this.time.now)/1000).toFixed(1),ab:e.alive?this._rAb(e):0,
       mv:(e.alive&&(e._dropT>0||(e.stunTimer||0)>0||(this.enemyCC&&this.enemyCC.stun>0)||(e._lockUntil||0)>this.time.now))?1:((e._pepSlowUntil||0)>this.time.now?2:0)}:{})}));
     const sn={tl:this.timeLeft,tk:this._netTk,fl:((this.fx&&this.fx.heatKnock)?1:0)|((this.fx&&this.fx.heatPower)?2:0),cr:this._crownId(),e:ents,lm:this.fx.respawn?1:0,bm:(this.bombs||[]).map(b=>[R(b.x),R(b.y),+b.t.toFixed(2)]),hm:this.heatMode,fm:this._fireMul||1,sp:this.shrinkPad||0,sw:this.shrinkWarning?1:0,wd:this.wind&&this.wind.on?[Math.round(this.wind.x*100),Math.round(this.wind.y*100),this.wind.warn?1:0,Math.round(this.wind.nx*100),Math.round(this.wind.ny*100),this.wind.str||0]:0,co:this.core&&this.core.on?[R(this.core.R),R(this.core.next||0),this.core.warn?1:0,+(this.core.warnT||0).toFixed(2)]:0,uw:this.enemies.filter(e=>e._ultWind>0).map(e=>[R(e.x),R(e.y),+(1-e._ultWind/(e._ultWindMax||1)).toFixed(2)]),cz:this.heatMode==='crowd'?(this.crowdZones||[]).map(z=>[R(z.x),R(z.y),R(z.r),z.st==='warn'?0:z.st==='hot'?1:2,+(z.p||0).toFixed(2)]):null,ti:this.tilt?[this.tilt.x,this.tilt.y,this.tilt.state==='active'?1:0,+this.tilt.timer.toFixed(2),this.tilt.force,this.tilt.rot,this.tilt.hold,this.tilt.lbl]:null,
       f:this.firePts.filter(f=>f.state!=='cooldown').map(f=>({x:R(f.x),y:R(f.y),tx:R(f.tx||f.x),ty:R(f.ty||f.y),st:f.state,al:+(f.alpha||0).toFixed(2),c:f.collision?1:0,sd:f.spd||1,ph:+(f.ph||0).toFixed(2)})),
@@ -5233,12 +5243,21 @@ class GameScene extends Phaser.Scene {
     if(this._netZT<=0){ this._netZT=0.5; sn.z=(this.zones||[]).map(z=>[R(z.x),R(z.y),R(z.r),z.kind==='soy'?0:1,+z.life.toFixed(1),this._zOwnId(z.owner)]); }
     window.MP.socket.emit('snap',sn);
   }
+  // 隊伍制的結果：每一列都有隊伍（blue / red）而且兩隊都有人才算；回傳兩隊總分、人數、贏的隊（平手 = null）
+  _teamRes(board){
+    if(!board||!board.length) return null;
+    const sum={blue:0,red:0}, n={blue:0,red:0};
+    for(const r of board){ if(r.tm!=='blue'&&r.tm!=='red') return null; sum[r.tm]+=(r.score||0); n[r.tm]++; }
+    if(!n.blue||!n.red) return null;
+    const wt=sum.blue===sum.red?null:(sum.blue>sum.red?'blue':'red');
+    return {sum,n,wt,msg:wt?(wt==='blue'?'🟦 藍隊勝利！':'🟥 紅隊勝利！'):'🤝 兩隊平手！'};
+  }
   _netSendEnd(win,aborted){
     if(this._netEndSent) return; this._netEndSent=true;
     const board=this._finalScores(win), rv=this._rivalText();
     if(!aborted){ try{ this._tallyAdd(board); }catch(e){ console.error('[tally]',e); } } // 房主按 ESC 中途結束的不算一局
     { const P=(window.MP.tally&&window.MP.tally.p)||{}; board.forEach(r=>{ if(r.w==null){ const o=r.hu&&P[r.id==='H'?window.MP.myId:r.id]; r.w=o?o.w:0; } }); }
-    window.MP.socket.emit('game_over',{board:board.map(r=>({id:r.id,name:r.name,score:r.score,hits:r.hits,kos:r.kos,deaths:r.deaths,alive:r.alive,bd:r.bd||{},w:r.w||0,aw:r.aw||'',rv})),tally:window.MP.tally||null});
+    window.MP.socket.emit('game_over',{board:board.map(r=>({id:r.id,name:r.name,score:r.score,hits:r.hits,kos:r.kos,deaths:r.deaths,alive:r.alive,bd:r.bd||{},w:r.w||0,aw:r.aw||'',tm:r.tm||'none',rv})),tally:window.MP.tally||null});
   }
   // 這個房間的累計戰績：房主記，跟結算一起送給大家（每個人都留一份 → 換房主也接得下去）。
   // 個人制：分數最高的真人 +1 勝（AI 拿第一就沒人拿到）；隊伍制：總分高的那隊每個真人 +1 勝
@@ -5341,10 +5360,13 @@ class GameScene extends Phaser.Scene {
     this._emoteTick();
     // 介面
     this._timerShow(sn.tl);
-    const list=(sn.e||[]).map(en=>({name:(en.id===sn.cr?'👑':'')+(en.id===myId?'你':en.n),score:en.s,alive:!!en.a,me:en.id===myId})).sort((a,b)=>b.score-a.score);
+    const list=(sn.e||[]).map(en=>({name:(en.id===sn.cr?'👑':'')+(en.id===myId?'你':en.n),score:en.s,alive:!!en.a,me:en.id===myId,tm:en.tm||0})).sort((a,b)=>b.score-a.score);
+    const _tmS=list.some(r=>r.tm===1)&&list.some(r=>r.tm===2); // 隊伍制：藍隊排上面、紅隊排下面（隊內照分數），標題寫兩隊總分
+    if(_tmS) list.sort((a,b)=>(a.tm||3)-(b.tm||3));
     if(!this._sbTxt||!this._sbTxt[0]||!this._sbTxt[0].scene){ this._sbTxt=[]; this._sbTitle=this.add.text(W-10,112,'排行',{fontSize:'13px',color:'#ffcc66',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:3}).setOrigin(1,0.5).setDepth(30);
       for(let i=0;i<9;i++) this._sbTxt.push(this.add.text(W-10,134+i*21,'',{fontSize:'13px',color:'#ffffff',fontFamily:'sans-serif',stroke:'#000',strokeThickness:3}).setOrigin(1,0.5).setDepth(30)); }
-    this._sbTxt.forEach((t,i)=>{ const r=list[i]; t.setText(r?(i+1)+'. '+r.name+(r.alive?'':'✖')+'  '+r.score:'').setColor(r&&r.me?'#ffe066':(r&&r.alive?'#ffffff':'#888888')); });
+    if(_tmS){ const sm=[0,0,0]; list.forEach(r=>{ sm[r.tm]+=(r.score||0); }); const tt='🟦 '+Math.round(sm[1]*10)/10+' ： '+Math.round(sm[2]*10)/10+' 🟥'; if(this._sbTitle&&this._sbTitle.scene&&this._sbTitle.text!==tt) this._sbTitle.setText(tt); }
+    this._sbTxt.forEach((t,i)=>{ const r=list[i]; t.setText(r?(_tmS?(r.tm===1?'🟦 ':(r.tm===2?'🟥 ':'')):(i+1)+'. ')+r.name+(r.alive?'':'✖')+'  '+r.score:'').setColor(r&&r.me?'#ffe066':(r&&r.alive?'#ffffff':'#888888')); });
     this._refreshFeed();
   }
   // 自己的角色：本地先動（不會覺得延遲），再慢慢對齊房主的位置；被推飛就直接跳過去
@@ -6830,8 +6852,12 @@ class GameScene extends Phaser.Scene {
       if(!win){ if(this._pOutFxT===this.time.now) this.playerSprite.setAlpha(0); else this.tweens.add({targets:this.playerSprite,scaleY:_bs*0.15,scaleX:_bs*1.6,alpha:0.3,duration:400}); }
       else     this.tweens.add({targets:this.playerSprite,scaleX:_bs*1.4,scaleY:_bs*1.4,angle:360,duration:600});
     }
-    const winMsg=win?(this.gameMode==='team'&&this.playerTeam!=='none'?(this.playerTeam==='blue'?'🟦 藍隊勝利！':'🟥 紅隊勝利！'):'撐過去了！'):'你死了';
-    this.statusTxt.setColor(win?'#44ff88':'#ff3333').setText(winMsg);
+    let winMsg=win?(this.gameMode==='team'&&this.playerTeam!=='none'?(this.playerTeam==='blue'?'🟦 藍隊勝利！':'🟥 紅隊勝利！'):'撐過去了！'):'你死了';
+    let _wCol=win?'#44ff88':'#ff3333';
+    if(this.gameMode==='team'&&(win||final)){ // 隊伍制：哪一隊贏看兩隊總分（以前：你最後還活著就寫「你的隊勝利」，跟分數對不上）
+      try{ const tr=this._teamRes(this._netBoard||this._finalScores(win)); if(tr){ winMsg=tr.msg; _wCol=tr.wt==='blue'?'#8fc4ff':(tr.wt==='red'?'#ffa090':'#ffffff'); } }catch(err){ console.error('[teamRes]',err); }
+    }
+    this.statusTxt.setColor(_wCol).setText(winMsg);
     if(this.timerTxt&&this.timeLeft<=0) this.timerTxt.setText('0s');
     if(this.burnLayer&&this.burnLayer.scene) this.burnLayer.clear();
     if(this.vignette&&this.vignette.scene) this.vignette.clear();
@@ -6847,12 +6873,19 @@ class GameScene extends Phaser.Scene {
     this.statusTxt.setText(''); this.subTxt.setText('');
     let board=boardIn?boardIn.map(r=>({...r,me:this.netRole==='client'?r.id===window.MP.myId:r.id==='H'})):this._finalScores(win);
     const me=board.find(r=>r.me)||board[0], rank=board.indexOf(me)+1;
-    const D=80, PX=W/2, PY=H/2, PW=640, PH=570;
+    const TR=this._teamRes(board); // 隊伍制 → 兩欄（藍 / 紅）；不是隊伍制 = null，畫面跟以前一樣
+    const D=80, PX=W/2, PY=H/2, PW=TR?900:640, PH=TR?600:570;
     this.add.rectangle(W/2,H/2,W,H,0x000000,0.6).setDepth(D);
-    this.add.rectangle(PX,PY,PW,PH,0x1a0d05,0.97).setStrokeStyle(3,rank===1?0xffd84a:(win?0x44ff88:0xff5533)).setDepth(D);
+    this.add.rectangle(PX,PY,PW,PH,0x1a0d05,0.97).setStrokeStyle(3,TR?(TR.wt==='blue'?0x4a8fe8:(TR.wt==='red'?0xd9584a:0xcccccc)):(rank===1?0xffd84a:(win?0x44ff88:0xff5533))).setDepth(D);
+    if(TR){ // 隊伍制：大標題 = 哪一隊贏（看兩隊總分），自己在哪一隊、個人第幾名寫在下面
+      const _tn={blue:'🟦 藍隊',red:'🟥 紅隊'}, mine=me.tm;
+      this.add.text(PX,PY-PH/2+42,TR.wt?_tn[TR.wt]+'獲勝！':'🤝 兩隊平手！',{fontSize:'38px',color:TR.wt==='blue'?'#8fc4ff':(TR.wt==='red'?'#ffa090':'#ffffff'),fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:6}).setOrigin(0.5).setDepth(D+1);
+      this.add.text(PX,PY-PH/2+80,'你在'+_tn[mine]+(TR.wt?(TR.wt===mine?'　🎉 你們贏了！':'　😵 這局輸了'):'')+'　・　個人第 '+rank+' 名（共 '+board.length+' 人）',{fontSize:'17px',color:TR.wt?(TR.wt===mine?'#88ffaa':'#ffb0a0'):'#ffe9c4',fontFamily:'sans-serif'}).setOrigin(0.5).setDepth(D+1);
+    } else {
     const rankTxt=rank===1?'🏆 第 1 名！':'第 '+rank+' 名';
     this.add.text(PX,PY-PH/2+44,rankTxt,{fontSize:'40px',color:rank===1?'#ffd84a':'#ffffff',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:6}).setOrigin(0.5).setDepth(D+1);
     this.add.text(PX,PY-PH/2+88,(title||'')+(reason?'　'+reason:''),{fontSize:'18px',color:win?'#88ffaa':'#ffb0a0',fontFamily:'sans-serif'}).setOrigin(0.5).setDepth(D+1);
+    }
     // 計分規則（加權）
     const _lm=!!(this.fx&&this.fx.respawn);
     // 分數來源圖表（2026-11 試玩：算式要一個字一個字讀，太慢）：每人一條堆疊橫條，大家用同一把尺（最高分 = 滿格），
@@ -6864,7 +6897,7 @@ class GameScene extends Phaser.Scene {
       ['⚡',0xc98500,'#0d0703',b=>b.dbl||0,'⚡ 最後 10 秒 ×2'],
       [b=>(b.ast?'🍶':'')+((b.gh||b.gko)?'👻':''),0xd55181,'#ffffff',b=>(b.ast||0)+(b.gh||0)*0.5+(b.gko||0),'🍶 助攻・👻 鬼魂'],
       ['存活',0x008300,'#ffffff',b=>b.surv||0,'存活 +3']];
-    { const ly=PY-PH/2+118, chip=10, gap=13, lg=this.add.graphics().setDepth(D+1);
+    { const ly=PY-PH/2+(TR?108:118), chip=10, gap=13, lg=this.add.graphics().setDepth(D+1);
       const its=SEG.filter((s,j)=>_lm||j!==4).map(s=>({s,t:this.add.text(0,ly,s[4],{fontSize:'12px',color:'#ffcf8a',fontFamily:'sans-serif'}).setOrigin(0,0.5).setDepth(D+1)}));
       const tw=its.reduce((a,o)=>a+chip+5+o.t.width,0)+gap*(its.length-1), sc=Math.min(1,(PW-36)/tw); let x=PX-tw*sc/2;
       its.forEach(o=>{ lg.fillStyle(o.s[1],1); lg.fillRoundedRect(x,ly-chip*sc/2,chip*sc,chip*sc,2); o.t.setScale(sc).setX(x+(chip+5)*sc); x+=(chip+5+o.t.width+gap)*sc; }); }
@@ -6889,36 +6922,38 @@ class GameScene extends Phaser.Scene {
     const _T=this.multiplay&&window.MP&&window.MP.tally;
     const _wOf=r=>{ if(r.w!=null) return r.w; const o=_T&&_T.p&&_T.p[r.id==='H'?window.MP.myId:r.id]; return o?o.w:0; };
     if(_T&&_T.n) this.add.text(PX-PW/2+18,PY-PH/2+20,'第 '+_T.n+' 局',{fontSize:'14px',color:'#ffcf8a',fontFamily:'sans-serif',fontStyle:'bold',backgroundColor:'#3a1c0c',padding:{x:8,y:3}}).setOrigin(0,0.5).setDepth(D+1);
-    // 排行榜（前 5 名；你不在前 5 就多列一行）
-    const rows=board.slice(0,5); if(rank>5) rows.push(me);
+    // 排行榜：個人制 = 前 5 名（你不在前 5 就多列一行）；隊伍制 = 藍隊一欄、紅隊一欄，兩隊的人全部列出來
+    const rows=TR?board.slice():board.slice(0,5); if(!TR&&rank>5) rows.push(me);
     const _segOf=r=>{ const b=r.bd||{}; return SEG.map(s=>({s,v:s[3](b),nm:typeof s[0]==='function'?s[0](b):s[0]})).filter(o=>o.v>0); };
     const _max=Math.max(1,...rows.map(r=>Math.max(r.score||0,_segOf(r).reduce((a,o)=>a+o.v,0))));
     const tip=this.add.text(0,0,'',{fontSize:'13px',color:'#ffe9b0',fontFamily:'sans-serif',backgroundColor:'rgba(0,0,0,0.94)',padding:{x:9,y:6}}).setOrigin(0.5,0).setDepth(D+6).setVisible(false);
-    this._resChart=[];
-    rows.forEach((r,i)=>{
-      const y=PY-PH/2+152+i*46, pos=board.indexOf(r)+1;
+    this._resChart=[]; this._resTeams=null;
+    // 畫一列。L = 這一列放哪、多大（個人制 / 隊伍制共用）：y 名字的中線、xl 左邊、xr 右邊、cx / rw / rh / hy 整列的框、fn / fs 名字 / 分數字級、wX 🏆 位置、awR 獎項貼紙最右、by / BH 橫條
+    const _row=(r,i,L)=>{
+      const y=L.y, pos=board.indexOf(r)+1;
       const col=r.me?'#ffe066':(r.alive?'#ffffff':'#999999');
-      if(r.me){ this.add.rectangle(PX,y+9,PW-40,44,0xffcc44,0.15).setDepth(D); }
-      this.add.text(PX-PW/2+36,y,pos+'.',{fontSize:'18px',color:col,fontFamily:'sans-serif',fontStyle:'bold'}).setOrigin(0,0.5).setDepth(D+1);
-      const nt=this.add.text(PX-PW/2+68,y,r.name+(r.me?'（你）':'')+(r.alive?'':' ✖'),{fontSize:'18px',color:col,fontFamily:'sans-serif',fontStyle:r.me?'bold':'normal'}).setOrigin(0,0.5).setDepth(D+1);
+      if(r.me){ const hl=this.add.rectangle(L.cx,y+L.hy,L.rw,L.rh,0xffcc44,0.15).setDepth(D); if(L.tm) hl.setStrokeStyle(2,0xffd84a,0.85); }
+      this.add.text(L.xl,y,pos+'.',{fontSize:L.fn+'px',color:col,fontFamily:'sans-serif',fontStyle:'bold'}).setOrigin(0,0.5).setDepth(D+1);
+      const nt=this.add.text(L.xl+32,y,r.name+(r.me?'（你）':'')+(r.alive?'':' ✖'),{fontSize:L.fn+'px',color:col,fontFamily:'sans-serif',fontStyle:r.me?'bold':'normal'}).setOrigin(0,0.5).setDepth(D+1);
+      const _w=this.multiplay?_wOf(r):0;
       if(r.aw){ // 搞笑獎項：名字旁邊的金色貼紙，一個一個蓋上去
         const ax=nt.x+nt.width+10, at=this.add.text(ax,y,r.aw,{fontSize:'13px',color:'#2a1608',fontFamily:'sans-serif',fontStyle:'bold',backgroundColor:'#ffd84a',padding:{x:6,y:2}}).setOrigin(0,0.5).setDepth(D+2);
-        const room=(_lm?PX+64:PX+136)-ax, fs=at.width>room?Math.max(0.6,room/at.width):1;
+        const room=L.awR-(L.tm&&_w>0?46:0)-ax, fs=at.width>room?Math.max(0.6,room/at.width):1;
         at.setScale(fs*1.9).setAlpha(0).setAngle(-6);
         this.tweens.add({targets:at,scaleX:fs,scaleY:fs,alpha:1,angle:-2,delay:650+i*230,duration:200,ease:'Back.easeOut',onStart:()=>{ if(this.sys&&this.sys.isActive()) this.playSound('emote'); }});
       }
-      this.add.text(PX+70,y,(_lm?'出局 '+r.deaths+' 次':''),{fontSize:'13px',color:'#9a8a78',fontFamily:'sans-serif'}).setOrigin(0,0.5).setDepth(D+1);
-      { const w=this.multiplay?_wOf(r):0; if(w>0) this.add.text(PX+142,y,'🏆×'+w,{fontSize:'14px',color:'#ffd84a',fontFamily:'sans-serif',fontStyle:'bold'}).setOrigin(0,0.5).setDepth(D+1); }
-      this.add.text(PX+PW/2-36,y,fmt(r.score)+' 分',{fontSize:'20px',color:col,fontFamily:'sans-serif',fontStyle:'bold'}).setOrigin(1,0.5).setDepth(D+1);
-      { const x0=PX-PW/2+68, by=y+12, BH=15, BW=PW-104, segs=_segOf(r);
-        this._resChart.push({name:r.name,score:r.score,segs:segs.map(o=>({nm:o.nm,v:o.v,w:Math.round(o.v/_max*BW)}))});
+      if(!L.tm) this.add.text(PX+70,y,(_lm?'出局 '+r.deaths+' 次':''),{fontSize:'13px',color:'#9a8a78',fontFamily:'sans-serif'}).setOrigin(0,0.5).setDepth(D+1);
+      if(_w>0) this.add.text(L.wX,y,'🏆×'+_w,{fontSize:(L.tm?12:14)+'px',color:'#ffd84a',fontFamily:'sans-serif',fontStyle:'bold'}).setOrigin(L.tm?1:0,0.5).setDepth(D+1);
+      this.add.text(L.xr,y,fmt(r.score)+' 分',{fontSize:L.fs+'px',color:col,fontFamily:'sans-serif',fontStyle:'bold'}).setOrigin(1,0.5).setDepth(D+1);
+      { const x0=L.xl+32, by=y+L.by, BH=L.BH, BW=L.xr-x0, segs=_segOf(r);
+        this._resChart.push({name:r.name,score:r.score,tm:r.tm,segs:segs.map(o=>({nm:o.nm,v:o.v,w:Math.round(o.v/_max*BW)}))});
         if(!segs.length) this.add.text(x0,by+BH/2,'沒有得分',{fontSize:'12px',color:'#8a7a68',fontFamily:'sans-serif'}).setOrigin(0,0.5).setDepth(D+1);
         else{
           this.add.rectangle(x0,by,BW,BH,0xffffff,0.05).setOrigin(0,0).setDepth(D+1); // 淡淡的滿格軌道：一眼看出離最高分多遠
           const g=this.add.graphics().setDepth(D+1), labs=[]; let cx=x0;
           segs.forEach((o,j)=>{ o.x=cx; o.w=o.v/_max*BW; cx+=o.w; o.last=j===segs.length-1;
             const room=o.w-(o.last?0:2)-7; // 條上的字：放得下就寫「項目 分數」，不然只寫分數，再不然不寫（圖例 + 滑鼠算式補）
-            const lt=this.add.text(o.x+4,by+BH/2,o.nm+' '+fmt(o.v),{fontSize:'11px',color:o.s[2],fontFamily:'sans-serif',fontStyle:'bold'}).setOrigin(0,0.5).setDepth(D+2).setAlpha(0);
+            const lt=this.add.text(o.x+4,by+BH/2,o.nm+' '+fmt(o.v),{fontSize:(BH<13?10:11)+'px',color:o.s[2],fontFamily:'sans-serif',fontStyle:'bold'}).setOrigin(0,0.5).setDepth(D+2).setAlpha(0);
             if(lt.width>room) lt.setText(''+fmt(o.v));
             if(lt.width>room) lt.destroy(); else labs.push(lt); });
           const end=cx, draw=p=>{ if(!g.scene) return; g.clear(); const lim=x0+(end-x0)*p;
@@ -6928,12 +6963,31 @@ class GameScene extends Phaser.Scene {
           this.tweens.add({targets:pr,p:1,delay:120+i*80,duration:420,ease:'Cubic.easeOut',onUpdate:()=>draw(pr.p),
             onComplete:()=>{ draw(1); labs.forEach(l=>{ if(l.scene) this.tweens.add({targets:l,alpha:1,duration:140}); }); }});
         }
-        const z=this.add.zone(PX,y+9,PW-40,44).setDepth(D+1).setInteractive(); // 詳細算式：滑鼠指到這一列才出現
-        z.on('pointerover',()=>{ if(!tip.scene) return; tip.setScale(1).setText(formula(r)); if(tip.width>PW-24) tip.setScale((PW-24)/tip.width); tip.setPosition(PX,y+32).setVisible(true); });
+        const z=this.add.zone(L.cx,y+L.hy,L.rw,L.rh).setDepth(D+1).setInteractive(); // 詳細算式：滑鼠指到這一列才出現
+        z.on('pointerover',()=>{ if(!tip.scene) return; tip.setScale(1).setText(formula(r)); if(tip.width>PW-24) tip.setScale((PW-24)/tip.width); tip.setPosition(PX,y+L.by+20).setVisible(true); });
         z.on('pointerout',()=>{ if(!tip.scene) return; if(!window.BBQ_TOUCH){ tip.setVisible(false); return; }
           const k=tip._k=(tip._k||0)+1; window.setTimeout(()=>{ if(tip.scene&&tip._k===k) tip.setVisible(false); },3000); });
         if(window.BBQ_TOUCH) z.on('pointerover',()=>{ tip._k=(tip._k||0)+1; }); }
-    });
+    };
+    if(!TR) rows.forEach((r,i)=>_row(r,i,{y:PY-PH/2+152+i*46,xl:PX-PW/2+36,xr:PX+PW/2-36,cx:PX,rw:PW-40,rh:44,hy:9,fn:18,fs:20,wX:PX+142,awR:_lm?PX+64:PX+136,by:12,BH:15}));
+    else{ // 隊伍制（試玩：「分隊模式沒有分開來，我看不清楚」）：左藍右紅。欄頭 = 隊名 + 人數 + 總分（贏的那隊有 🏆），下面是那一隊的人（照分數排，名次是全部人一起排的名次）
+      const CW=(PW-56)/2, y0=PY-PH/2+134, y1=PY+PH/2-152;
+      this._resTeams={wt:TR.wt,sum:TR.sum,blue:[],red:[]};
+      ['blue','red'].forEach((tm,ci)=>{
+        const cl=PX-PW/2+20+ci*(CW+16), cr=cl+CW, cx=cl+CW/2, won=TR.wt===tm, tc=tm==='blue'?0x4a8fe8:0xd9584a;
+        const mem=board.filter(r=>r.tm===tm);
+        this.add.rectangle(cx,(y0+y1)/2,CW,y1-y0,tc,0.09).setStrokeStyle(2,tc,won?1:0.5).setDepth(D);
+        this.add.rectangle(cx,y0+20,CW,40,tc,won?0.6:0.32).setDepth(D);
+        const ht=this.add.text(cl+12,y0+20,tm==='blue'?'🟦 藍隊':'🟥 紅隊',{fontSize:'20px',color:'#ffffff',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:3}).setOrigin(0,0.5).setDepth(D+1);
+        const hn=this.add.text(ht.x+ht.width+8,y0+21,mem.length+' 人',{fontSize:'13px',color:'#e8ddd0',fontFamily:'sans-serif'}).setOrigin(0,0.5).setDepth(D+1);
+        if(won) this.add.text(hn.x+hn.width+10,y0+20,'🏆 獲勝',{fontSize:'14px',color:'#2a1608',fontFamily:'sans-serif',fontStyle:'bold',backgroundColor:'#ffd84a',padding:{x:7,y:2}}).setOrigin(0,0.5).setDepth(D+2);
+        this.add.text(cr-12,y0+20,'總分 '+fmt(TR.sum[tm])+' 分',{fontSize:'21px',color:won?'#ffd84a':'#ffffff',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:3}).setOrigin(1,0.5).setDepth(D+1);
+        const pitch=Math.min(46,(y1-y0-50)/Math.max(1,mem.length)), sm=pitch<40; // 一隊超過 5 個人 → 每列矮一點、字小一點
+        mem.forEach((r,j)=>{ this._resTeams[tm].push(r.name);
+          const yt=y0+46+j*pitch, ny=sm?10:13;
+          _row(r,j,{tm:1,y:yt+ny,xl:cl+10,xr:cr-12,cx,rw:CW-8,rh:pitch-3,hy:pitch/2-ny,fn:sm?15:17,fs:sm?16:19,wX:cr-88,awR:cr-92,by:sm?10:12,BH:sm?10:13}); });
+      });
+    }
     { const rv=boardIn?(boardIn[0]&&boardIn[0].rv):this._rivalText(); // 冤家：互相擊落最多次的一對
       if(rv) this.add.text(PX,PY+PH/2-140,rv,{fontSize:'15px',color:'#ff9a8a',fontFamily:'sans-serif',fontStyle:'bold'}).setOrigin(0.5).setDepth(D+1); }
     const st=this.stats||{pushes:0,hits:0,kos:0,pushed:0};
