@@ -75,7 +75,7 @@
 - 三條命 / 鬼魂：`_respawnPlayer`、`_becomeGhostPlayer`、`_ghostPlayerTick`、`_ghostEnemyTick`、`_onEnemyOut`、`_checkLivesEnd`、`_throwBomb` / `_bombBoom`、`_ghRev`、`_dropStep` / `_dropLand` / `_dropGo`
 - 計分：`_addScore(who,n,x,y,ko,vh,raw,vic)`（who=null 是玩家；`vic` 是隊友 → 回 0）、`_xferHeat(from,to)`、`_ptMul`、`_crownTick`、`_finalScores`、`_teamRes`、`_awards`、`_showResult`、`endGame(win,final)`（三條命模式只有 `final=true` 才真的結束）
 - 衝撞：`doPush`、`_aimAssist`、`_dashWhiff`、`_hitFeel`、`checkEnemyFall(e,i,natural,force)`
-- 技能 / 大絕：`useAbility`、`_skillHit`、`_safeDest`、`fireUltimate` / `updateUltState` / `_clearUltState`、`_ulOk`、`_baconFling`、`_beefFlip`、`_wingSlam` / `_wingAir`、`_ultKnockMul`、`_aiUltTick` / `_aiUltBoom`
+- 技能 / 大絕：`useAbility`、`_skillHit`、`_safeDest`、`fireUltimate` / `updateUltState` / `_clearUltState`、`_ulOk`、`_baconFling`、`_beefFlip`、`_wingSlam` / `_wingAir`、`_ultKnockMul`、`_aiUltTick` / `_aiUltBoom`；特寫 `doUltimate`、音效 `_ultSfx`、大絕擊落慢動作 `_ultKoFx` / `_koFxTick`（連線時不放慢）
 - AI：`_aiBrain`、`_packTarget`、`bbqPickAi`
 - 畫面：`_animChar(sp,st,x,y,dt,o)`（所有角色動作，只改畫面）、`_outFx`（出局動畫）、`_selfMark`（自己在哪）、`_updateLivesFx`（頭上標記）、`drawGrill` / `bbqMakeGrillTex`
 - 連線：`_hostTick`（快照）、`_clientUpdate`、`_remoteControl`、`_remoteSkill`、`_rClaim`、`_predHitTry`、`_netFollow`、`_netItems`
@@ -136,4 +136,4 @@
 - `## 連線模式（房主當裁判）`：連線品質、斷線重連、遠端 S 技能、快照欄位、邀請連結 / 再來一局 / 戰績
 - `## 3D 試做`：五花肉 Blender 算圖、`?c3d=1`、試出來的優缺點
 - `## 美術素材`：角色動態 v2（`_animChar` 四種姿勢、立體感）
-- `## 大絕重做`：培根捲、彈跳香菇、辣椒噴火、大鍋鏟翻面、雞翅俯衝（第一階段）
+- `## 大絕重做`：培根捲、彈跳香菇、辣椒噴火、大鍋鏟翻面、雞翅俯衝（第一階段）；第二階段：特寫、專屬音效、擊落慢動作、5 隻加料
