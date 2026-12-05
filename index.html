@@ -1340,6 +1340,8 @@ const BBQ_DROP={wait:1.4,fall:0.85,hold:3}; window.BBQ_DROP=BBQ_DROP;
 const BBQ_GHOST={cd:3.5,aiCd:4.5,aiCdR:1.5,need:3,r:80}; window.BBQ_GHOST=BBQ_GHOST;
 // S 技能：香菇往前瞬移的距離、豆腐啟動震波的半徑 / 力道
 const BBQ_SK={mushTp:190,tofuR:95,tofuF:90,tofuEnd:85,baconR:115,baconF:130,baconH:8,sauryW:46}; window.BBQ_SK=BBQ_SK;
+// 大絕（D）的數字：培根捲 bacon* / roll*、彈跳香菇 mush*、辣椒噴火 pep*、大鍋鏟翻面 beef*、雞翅俯衝 wing*
+const BBQ_UL={baconR:180,baconT:2.2,baconF:320,rollV:520,rollT:1.1,rollF:260,mushN:5,mushD:130,mushT:8,mushF:230,mushR:34,pepT:1.6,pepL:230,pepA:0.56,pepF:70,pepHeat:5,pepBack:95,beefWarn:1.0,beefF:210,wingT:2.5,wingV:260,wingR:150,wingF:300}; window.BBQ_UL=BBQ_UL;
 // AI 強度 5 級（aiLv 0–4；賽前設定那排按鈕）。這一局用的那一列複製到 BBQ_AI.cur（GameScene.init）
 //   tier = 舊的三段（0 簡單 / 1 一般 / 2 困難）：挑目標、搶道具、靠邊不亂衝這些「行為」看它（= this.aiDiff）
 //   i + f = bbqAiV([簡單,一般,困難]) 取哪裡（i 起點、f 往下一格靠多少）：躲危險 / 反應 / 放大絕的機率…
@@ -2562,19 +2564,19 @@ class SelectScene extends Phaser.Scene {
     if(!this.detailTxt) return;
     const isHov=hoverIdx!=null;
     const c=CHARS[isHov?hoverIdx:this.sel], lv=LEVELS[this.lvSel];
-    const UN={pork:'油爆四濺',beef:'鐵板衝鋒',mushroom:'孢子迷霧',
-      corn:'爆米花連炸',wing:'旋風疾飛',shrimp:'衝擊浪潮',
-      tofu:'冷卻護盾',bacon:'煙燻覆蓋',pepper:'辣椒震波',saury:'魚骨連射'};
+    const UN={pork:'油爆四濺',beef:'大鍋鏟翻面',mushroom:'彈跳香菇',
+      corn:'爆米花連炸',wing:'雞翅俯衝',shrimp:'衝擊浪潮',
+      tofu:'冷卻護盾',bacon:'培根捲',pepper:'辣椒噴火',saury:'魚骨連射'};
     const UD={
-      pork:'持續5秒向四方亂噴豬油，落地形成油漬，敵人踩到即失控滑行',
-      beef:'蓄力3秒後沿方向高速衝鋒，撞到敵人大幅往旁邊彈出',
-      mushroom:'孢子向外噴散，霧氣逐層擴張，1.1 秒後暈眩全場敵人',
+      pork:'變超大、無敵 5 秒，推力 ×4，四面噴油（踩到會打滑）',
+      beef:'人比較多的那半邊閃 1 秒，然後整片翻起來，上面的人全部彈飛（越熟飛越遠）',
+      mushroom:'身邊種 5 朵彈跳小香菇 8 秒，誰碰到就「啵～」被彈飛',
       corn:'5 秒狂射約 60 顆爆米花，會追著最近的人打；射中就彈飛、定住、+3% 熟度',
-      wing:'速度爆升 1.8 倍、衝撞推力大增，持續 5 秒',
-      shrimp:'蓄力3秒後釋放寬幅海浪，可邊倒數邊調整方向，沿路敵人強力推出',
+      wing:'飛上天（碰不到）移動落點影子，按 S 或時間到就俯衝砸下去（正中央最強）',
+      shrimp:'1.5 秒內瞄準方向，放出一道寬海浪，沿路的人全推走',
       tofu:'凍住附近的人 2.5 秒，6 秒內撞他飛 2.5 倍；自己 5 秒不怕火、不會烤熟',
-      bacon:'全場煙霧瀰漫，所有敵人速度減半，持續 5 秒',
-      pepper:'強力衝擊圓環向外爆發，暈眩全場敵人 2.5 秒',
+      bacon:'把最近的人捲起來帶著走 2 秒，按 A 或時間到就往前甩出去；旁邊沒人就自己捲成球滾出去',
+      pepper:'往前噴火 1.6 秒，噴到的人一直往後退＋變熟；後座力會把自己往後推，小心掉下去',
       saury:'高速彈珠模式！在場內瘋狂亂彈，碰到即飛出！'
     };
     this.abilNameTxt.setText(c.ability);
@@ -2808,38 +2810,34 @@ class SelectScene extends Phaser.Scene {
         break;
       }
       case 'beef':{
-        // 超速長距離衝刺
-        const bx=cx-38+((t*1.6)%1)*76;
-        g.fillStyle(0x4488ff,0.9); g.fillCircle(bx,cy,9);
-        for(let i=1;i<=7;i++){
-          const tx=bx-i*9; if(tx<cx-44) break;
-          g.fillStyle(0x4488ff,0.16-i*0.018); g.fillCircle(tx,cy,6-i*0.5);
-        }
-        g.lineStyle(1,0x88ccff,0.3);
-        [-8,0,8].forEach(dy2=>g.lineBetween(bx-28,cy+dy2,bx-12,cy+dy2));
+        // 大鍋鏟翻面：右半邊閃黃光 → 鍋鏟翻起來，上面的人彈飛
+        const ph=t%2.0;
+        if(ph<1.0){ const pul=0.5+0.5*Math.sin(ph*22); g.fillStyle(0xffd34d,0.14+0.2*pul); g.fillRect(cx,cy-36,44,72); }
+        else { const fp=Math.min(1,(ph-1)/0.3); g.fillStyle(0xffffff,0.3*(1-fp)); g.fillRect(cx,cy-36,44,72); }
+        g.lineStyle(1,0xffe08a,0.5); g.lineBetween(cx,cy-36,cx,cy+36);
+        { const fl=ph<1?0:Math.min(1,(ph-1)/0.35), k=Math.cos(fl*Math.PI), bw=18*Math.abs(k)+2, a=ph<1?0.45+0.55*ph:Math.max(0,1-Math.max(0,(ph-1.5)/0.4));
+          g.fillStyle(0x8b5a2b,a); g.fillRect(cx+22-3,cy+12-fl*10,6,18);
+          g.fillStyle(0xcfd4db,a); g.fillRect(cx+22-bw/2,cy-16-fl*10,bw,30); }
+        [[12,-18],[30,14]].forEach(d=>{ const fly=ph<1?0:Math.min(1,(ph-1)/0.6); g.fillStyle(0xffccaa,0.9*(1-fly)); g.fillCircle(cx+d[0]+fly*16,cy+d[1]-Math.sin(fly*Math.PI)*16,5); });
+        g.fillStyle(0xffccaa,0.9); g.fillCircle(cx-26,cy+8,5);
+        g.fillStyle(0x4488ff,0.9); g.fillCircle(cx-14,cy-8,6);
         break;
       }
       case 'mushroom':{
-        // 孢子迷霧：孢子從中心爆散，四周敵人暈眩
-        const et=t%1.2;
-        // 孢子噴出
-        for(let i=0;i<12;i++){
-          const ang=i*Math.PI/6+(t*0.5);
-          const r=(et%0.9)*34;
-          const a=Math.max(0,1-(et%0.9)/0.9);
-          const sx=cx+Math.cos(ang)*r, sy=cy+Math.sin(ang)*r*0.65;
-          g.fillStyle(0xbbff88,a*0.85); g.fillCircle(sx,sy,3+Math.sin(t*4+i)*1.2);
-        }
-        // 中心孢子雲
-        g.lineStyle(2,0xaa66dd,0.7+0.3*Math.sin(t*3));
-        g.strokeCircle(cx,cy,6+Math.sin(t*4)*2);
-        g.fillStyle(0xcc99ff,0.8); g.fillCircle(cx,cy,5);
-        // 四個敵人暈眩星
-        [[-24,-14],[24,-14],[0,20],[-18,14]].forEach((pos,i)=>{
-          g.fillStyle(0xffccaa,0.8); g.fillCircle(cx+pos[0],cy+pos[1],5);
-          const sa=((t+i*0.3)%1)*Math.PI*2;
-          g.fillStyle(0xffff66,0.9); g.fillCircle(cx+pos[0]+Math.cos(sa)*7,cy+pos[1]+Math.sin(sa)*4,2.5);
-        });
+        // 彈跳香菇：5 朵小香菇，有人走過去就被彈開
+        const pts=[[0,-26],[25,-8],[16,22],[-16,22],[-25,-8]], ph=(t%1.6)/1.6, m=pts[1];
+        const hit=ph>=0.45&&ph<0.7;
+        pts.forEach((p,i)=>{ const x=cx+p[0], y=cy+p[1], sq=(i===1&&hit)?1-(ph-0.45)/0.25:0;
+          g.fillStyle(0xf3e3c3,1); g.fillEllipse(x,y+4,7,8);
+          g.fillStyle(0x5a3418,1); g.fillEllipse(x,y-1,(16+5*sq),(11-3*sq));
+          g.fillStyle(0xc98a4b,1); g.fillEllipse(x,y-1.5,(14+5*sq),(9-3*sq));
+          g.fillStyle(0xfff4dc,1); g.fillCircle(x-3,y-2,1.6); g.fillCircle(x+3,y-3,1.3); });
+        let px,py;
+        if(ph<0.45){ const k=ph/0.45; px=cx-8+(m[0]-12+8)*k; py=cy+6+(m[1]+2-6)*k; }
+        else { const k=Math.min(1,(ph-0.45)/0.4); px=cx+m[0]-12-k*30; py=cy+m[1]+2-Math.sin(k*Math.PI)*12+k*20; }
+        if(hit){ const r=(ph-0.45)/0.25; g.lineStyle(2,0xfff4dc,1-r); g.strokeCircle(cx+m[0],cy+m[1],6+r*12); }
+        g.fillStyle(0xffccaa,0.9); g.fillCircle(px,py,5);
+        g.fillStyle(0x9966cc,0.9); g.fillCircle(cx,cy,6);
         break;
       }
       case 'corn':{
@@ -2855,13 +2853,19 @@ class SelectScene extends Phaser.Scene {
         break;
       }
       case 'wing':{
-        // 旋風：螺旋吸入
-        for(let i=0;i<14;i++){
-          const a=i*Math.PI/7+t*3, r=8+i*2;
-          g.fillStyle(0x00ccbb,0.85-i*0.055);
-          g.fillCircle(cx+Math.cos(a)*r,cy+Math.sin(a)*r*0.55,3-i*0.08);
+        // 雞翅俯衝：天上的雞翅 + 地上的影子移動 → 俯衝砸下去
+        const ph=t%2.2, mv=Math.min(1,ph/1.4), sx=cx-24+mv*40, sy=cy+14+Math.sin(mv*Math.PI)*-8;
+        if(ph<1.6){
+          const by=ph<1.4?sy-30+Math.sin(ph*12)*2:sy-30+((ph-1.4)/0.2)*30, fl=Math.sin(ph*18)*4;
+          g.fillStyle(0x000000,0.35); g.fillEllipse(sx,sy,22,9); g.lineStyle(1.5,0xfff1c9,0.6); g.strokeCircle(sx,sy,15);
+          g.fillStyle(0xfff1c9,1); g.fillTriangle(sx-13,by-3+fl,sx-4,by-3,sx-4,by+3); g.fillTriangle(sx+13,by-3+fl,sx+4,by-3,sx+4,by+3);
+          g.fillStyle(0xd9963c,1); g.fillCircle(sx,by,6);
+        } else {
+          const k=Math.min(1,(ph-1.6)/0.5);
+          g.lineStyle(3*(1-k),0xfff1c9,1-k); g.strokeCircle(sx,sy,6+k*26);
+          g.fillStyle(0xd9963c,1); g.fillCircle(sx,sy,6);
+          [[-1,-0.4],[1,-0.5],[0.2,1]].forEach(d=>{ g.fillStyle(0xffccaa,0.9*(1-k)); g.fillCircle(sx+d[0]*(14+k*18),sy+d[1]*(12+k*14),4.5); });
         }
-        g.fillStyle(0x00ffee,0.9); g.fillCircle(cx,cy,8);
         break;
       }
       case 'shrimp':{
@@ -2889,24 +2893,25 @@ class SelectScene extends Phaser.Scene {
         break;
       }
       case 'bacon':{
-        // 煙燻覆蓋：煙霧擴散
-        for(let i=0;i<8;i++){
-          const a=i*Math.PI/4+t*0.8, r=12+(t%1.5)*18;
-          g.fillStyle(0xcc6622,0.18+0.07*Math.sin(t*2+i));
-          g.fillCircle(cx+Math.cos(a)*r,cy+Math.sin(a)*r*0.6,10+Math.sin(t*1.5+i)*3);
-        }
-        g.fillStyle(0xcc4400,0.9); g.fillCircle(cx,cy,8);
+        // 培根捲：捲住旁邊的人帶著走 → 甩出去
+        const ph=t%2.0, px=cx-28+Math.min(1,ph/1.3)*30, py=cy+4;
+        g.fillStyle(0xcc4400,0.9); g.fillCircle(px,py,7);
+        if(ph<1.3){ const vx=px+17, vy=py;
+          g.fillStyle(0xffccaa,0.9); g.fillCircle(vx,vy,5);
+          g.lineStyle(4,0x5a2414,1); g.strokeEllipse(vx,vy+Math.sin(ph*9)*1.5,17,12);
+          g.lineStyle(2.5,0xc0604a,1); g.strokeEllipse(vx,vy+Math.sin(ph*9)*1.5,17,12);
+          g.lineStyle(1,0xf8e2cf,1); g.strokeEllipse(vx,vy+Math.sin(ph*9)*1.5,17,12);
+        } else { const k=Math.min(1,(ph-1.3)/0.45); const vx=px+17+k*26, vy=py-Math.sin(k*Math.PI)*14;
+          g.fillStyle(0xffccaa,0.9*(1-Math.max(0,k-0.6)/0.4)); g.fillCircle(vx,vy,5); }
         break;
       }
       case 'pepper':{
-        // 辣椒震波：衝擊圓環
-        const pw=t%1.0;
-        g.lineStyle(4*(1-pw),0x44cc44,1-pw); g.strokeCircle(cx,cy,pw*42);
-        g.lineStyle(2.5*(1-pw),0x88ff44,(1-pw)*0.7); g.strokeCircle(cx,cy,pw*34);
-        g.fillStyle(0x44cc44,0.9); g.fillCircle(cx,cy,8);
-        if(pw>0.3) [[1,0],[-1,0],[0.6,0.8],[-0.6,0.8],[0.6,-0.8],[-0.6,-0.8]].forEach(d=>{
-          g.fillStyle(0xffccaa,0.7); g.fillCircle(cx+d[0]*pw*36,cy+d[1]*pw*36,5*(1-pw*0.5));
-        });
+        // 辣椒噴火：往前噴火，自己被後座力往後推
+        const ph=t%1.8, k=Math.min(1,ph/1.4), px=cx-18-k*14, py=cy;
+        g.fillStyle(0x44cc44,0.9); g.fillCircle(px,py,7);
+        if(ph<1.4){ for(let j=0;j<9;j++){ const f=((t*2.6+j/9)%1), sp=(((j*37)%9)/9*2-1)*f*16;
+          g.fillStyle(f<0.3?0xfff2b0:(f<0.65?0xffb43c:0xff7a2a),(1-f)*0.85); g.fillCircle(px+8+f*44,py+sp,3+f*6); } }
+        g.fillStyle(0xffccaa,0.9); g.fillCircle(cx+26+k*14,cy-6,5);
         break;
       }
       case 'saury':{
@@ -4479,7 +4484,7 @@ class GameScene extends Phaser.Scene {
   }
   _updateGhosts(dt){
     const blink=0.74+0.2*Math.sin(this.time.now*0.016); // 無敵：輕輕閃（看得清楚人在哪），光罩畫在 _animChar
-    if(this._ghostT>0&&!this._pOut){ this._ghostT-=dt; if(this.playerSprite) this.playerSprite.setAlpha(bbqDropHid(this._dropT)?0:(this._dropT>0||this._ghostT<=0)?1:blink); }
+    if(this._ghostT>0&&!this._pOut&&!this._wingAir()){ this._ghostT-=dt; if(this.playerSprite) this.playerSprite.setAlpha(bbqDropHid(this._dropT)?0:(this._dropT>0||this._ghostT<=0)?1:blink); }
     this.enemies.forEach((e,i)=>{ if(e._ghostT>0){ e._ghostT-=dt; const sp=this.enemySprites[i]; if(sp) sp.setAlpha((e._dropT>0||e._ghostT<=0)?1:blink); } });
   }
 
@@ -6888,9 +6893,7 @@ class GameScene extends Phaser.Scene {
     if(this.tiltTxt) this.tiltTxt.setVisible(false);
     this.abilityActive=null;
     if(this.ultState){
-      if(this.ultState.trailGfx) this.ultState.trailGfx.destroy();
-      if(this.ultState.spinGfx) this.ultState.spinGfx.destroy();
-      if(this.ultState.aimGfx) this.ultState.aimGfx.destroy();
+      Object.values(this.ultState).forEach(v=>{ if(v&&v.destroy&&v.scene) v.destroy(); });
       this.ultState=null;
     }
     if(this.abilFxLayer) this.abilFxLayer.clear();
@@ -7284,7 +7287,7 @@ class GameScene extends Phaser.Scene {
       this._onIcePrev=false;
       this._iceSlipTimer=0;
     }
-    if(this.ultState&&this.ultState.flying){mx=0;my=0;}
+    if(this.ultState&&(this.ultState.flying||this.ultState.noMove)){mx=0;my=0;}
     if(!isDash){
       if(this.activeEffects.oilSlick>0){
         mx=mx*0.15+(this.oilDir.x||0)*0.85;
@@ -7420,7 +7423,9 @@ class GameScene extends Phaser.Scene {
     this.pushCD=Math.max(0,this.pushCD-dt);
     const _pushNow=(this.keys.push.isDown||this._bufPush)&&!(this._dropT>0); this._bufPush=false;
     if(_pushNow&&!this.pushWas){
-      if(this.activeEffects.sauceCharge>0){ this._deploySaucePool('player',this.p.x,this.p.y); }
+      if(this.ultState&&this.ultState.type==='bacon'&&this.ultState.phase==='grab'){ this._baconFling(); } // 培根捲：按 A 甩出去
+      else if(this.ultState&&(this.ultState.flying||this.ultState.noMove)){} // 在天上 / 噴火 / 滾的時候不能衝刺
+      else if(this.activeEffects.sauceCharge>0){ this._deploySaucePool('player',this.p.x,this.p.y); }
       else if(this._inHotSoy){ if(this.time.now-(this._stuckMsgT||0)>800){ this._stuckMsgT=this.time.now; this._notice('🍶 腳被醬油黏住了，不能衝刺！','#e0a868'); } }
       else if(this.pushCD<=0){ this.doPush(); }
     }
@@ -7429,7 +7434,7 @@ class GameScene extends Phaser.Scene {
     const _skillNow=(this.keys.skill.isDown||this._bufSkill)&&!(this._dropT>0); this._bufSkill=false;
     if(_skillNow&&!this.abilityWas){
       if(this.ultState&&this.ultState.blinks>0) this.doUltBlink();
-      else if(this.ultState&&this.ultState.flying&&this.ultState.bombs>0) this.dropWingBomb();
+      else if(this.ultState&&this.ultState.type==='wing'){ if(this.ultState.phase==='up'||this.ultState.phase==='fly') this.ultState.dive=true; } // 雞翅：按 S 俯衝
       else if(this.abilityCD<=0) this.useAbility();
     }
     this.abilityWas=this.keys.skill.isDown;
@@ -7532,7 +7537,7 @@ class GameScene extends Phaser.Scene {
         faceX:ds?ds.dx:this.lastDir.x, moving:isMoving,
         dash:ds?{prog:ds.dist/(ds.maxDist||1),dx:ds.dx,dy:ds.dy}:null,
         sizeMul:((this.ultState&&this.ultState.type==='pork')?1.45:1)*(this.activeEffects.garlic>0?1.6:1), // 豬肉大絕 / 大蒜：變超大
-        lift:bbqDropLift(this._dropT,this.p.y), hold:bbqDropHold(this._dropT), inv:(this._ghostT>0&&!(this._dropT>0))?Math.min(1,this._ghostT/BBQ_T.inv):0,
+        lift:bbqDropLift(this._dropT,this.p.y)||(this._wingAir()?this.ultState.lift||0:0), hold:bbqDropHold(this._dropT), inv:(this._ghostT>0&&!(this._dropT>0)&&!this._wingAir())?Math.min(1,this._ghostT/BBQ_T.inv):0,
         shadow:this.shadowLayer, top:true});
     }
     this.updateHeatFx(this.playerSprite,this.heat,this.sweatTxt);
@@ -9057,9 +9062,9 @@ class GameScene extends Phaser.Scene {
     const _vig=this.add.rectangle(W/2,H/2,W,H,0x000000,0).setDepth(87);
     this.tweens.add({targets:_vig,alpha:{from:0,to:0.55},duration:100,yoyo:true,hold:250,
       onComplete:()=>_vig.destroy()});
-    const NAMES={pork:'油爆四濺',beef:'鐵板衝鋒',mushroom:'孢子迷霧',
-      corn:'爆米花連炸',wing:'旋風疾飛',shrimp:'衝擊浪潮',
-      tofu:'冷卻護盾',bacon:'煙燻覆蓋',pepper:'辣椒震波',saury:'魚骨連射'};
+    const NAMES={pork:'油爆四濺',beef:'大鍋鏟翻面',mushroom:'彈跳香菇',
+      corn:'爆米花連炸',wing:'雞翅俯衝',shrimp:'衝擊浪潮',
+      tofu:'冷卻護盾',bacon:'培根捲',pepper:'辣椒噴火',saury:'魚骨連射'};
     const ultName=NAMES[this.charData.key]||'大絕招';
     const ovBg=this.add.rectangle(W/2,H/2,W,H,0x000000,0).setDepth(88);
     const ovFlash=this.add.rectangle(W/2,H/2,W,H,0xffffff,1).setDepth(89).setAlpha(0);
@@ -9144,34 +9149,33 @@ class GameScene extends Phaser.Scene {
         this.showPop('🦐 衝擊海浪！1.5 秒內用'+bbqTK('方向鍵','搖桿')+'瞄準！');
         break;}
       case 'beef':{
-        const _bDx=this.lastDir.x||(this.lastDir.y?0:1);
-        const _bDy=this.lastDir.y;
-        const _bDn=Math.hypot(_bDx,_bDy)||1;
-        const _bAimGfx=this.add.graphics().setDepth(24);
-        this.ultState={type:'beef',timer:8,phase:'aim',aimTimer:1.5,
-          dx:_bDx/_bDn,dy:_bDy/_bDn,aimGfx:_bAimGfx,hitSet:new Set()};
+        // 大鍋鏟翻面：對手比較多的那半邊閃 1 秒 → 整片翻起來，上面的人全部彈飛（越熟飛越遠）；自己不受影響
+        const _bcx=G.x+G.w/2, _bcy=G.y+G.h/2, _bIn=(sd,x,y)=>sd.x?(sd.x<0?x<_bcx:x>=_bcx):(sd.y<0?y<_bcy:y>=_bcy);
+        let _bBest=null,_bS=-1;
+        [{x:-1,y:0},{x:1,y:0},{x:0,y:-1},{x:0,y:1}].forEach(sd=>{ let n=0; aliveE.forEach(e=>{ if(this._ulOk(e)&&!this._tmMate(null,e)&&_bIn(sd,e.x,e.y)) n++; }); if(_bIn(sd,this.p.x,this.p.y)) n-=0.5; if(n>_bS){_bS=n;_bBest=sd;} });
+        if(_bS<=0){ const dx=this.lastDir.x||0, dy=this.lastDir.y||0; _bBest=Math.abs(dx)>=Math.abs(dy)?{x:dx<0?-1:1,y:0}:{x:0,y:dy<0?-1:1}; }
+        this.ultState={type:'beef',timer:BBQ_UL.beefWarn+0.7,phase:'warn',warn:BBQ_UL.beefWarn,t:0,ft:0,side:_bBest,gfx:this.add.graphics().setDepth(8.8),spat:this.add.graphics().setDepth(8.95)};
         this.cameras.main.shake(150,0.010);
-        this.showPop('🥩 鐵板衝鋒！'+bbqTK('方向鍵','搖桿')+'瞄準，1.5 秒後衝！');
+        this.showPop('🥩 大鍋鏟翻面！閃黃光的那半邊 1 秒後整片翻起來！');
         break;}
       case 'mushroom':{
-        // 孢子迷霧：持續擴散10秒，敵人接觸累積1.8秒後定身
-        this.ultState={type:'mushroom',timer:10,fogTimer:0,fogClouds:[],fogGfx:this.add.graphics().setDepth(22)};
-        // 初始爆散
-        for(let si=0;si<28;si++){const ang=si*Math.PI*2/28;const go={px:this.p.x,py:this.p.y,life:1};const gfx=this.add.graphics().setDepth(23);
-          this.tweens.add({targets:go,px:this.p.x+Math.cos(ang)*(60+Math.random()*120),py:this.p.y+Math.sin(ang)*(60+Math.random()*120),life:0,duration:700,ease:'Quad.easeOut',
-            onUpdate:()=>{gfx.clear();gfx.fillStyle(0xbbff88,go.life*0.7);gfx.fillCircle(go.px,go.py,4+go.life*3);},
-            onComplete:()=>gfx.destroy()});}
-        this.showPop('🍄 孢子迷霧！霧裡的人 1 秒就定身，撞他飛 1.6 倍！');
+        // 彈跳香菇：身邊種 5 朵小香菇 8 秒，誰碰到就「啵～」被彈飛（自己不會）
+        const _mPad=(this.shrinkPad||0)+26, _ms=[], _ma0=Math.atan2(this.lastDir.y||0,this.lastDir.x||1);
+        for(let k=0;k<BBQ_UL.mushN;k++){
+          const a=_ma0+k*Math.PI*2/BBQ_UL.mushN; let x=this.p.x, y=this.p.y;
+          for(let d=BBQ_UL.mushD;d>=20;d-=15){ x=Phaser.Math.Clamp(this.p.x+Math.cos(a)*d,G.x+_mPad,G.x+G.w-_mPad); y=Phaser.Math.Clamp(this.p.y+Math.sin(a)*d,G.y+_mPad,G.y+G.h-_mPad); if(this._skOk(x,y)) break; }
+          _ms.push({x,y,cd:{},sq:0,ph:k*1.3});
+        }
+        this.ultState={type:'mushroom',timer:BBQ_UL.mushT,ms:_ms,t:0,gfx:this.add.graphics().setDepth(8.9)};
+        this.cameras.main.shake(120,0.008);
+        this.showPop('🍄 彈跳香菇！碰到香菇的人會被「啵～」彈飛！');
         break;}
       case 'pepper':{
-        const _pepNodeGfx=this.add.graphics().setDepth(14);
-        this.ultState={type:'pepper',timer:6,spdMul:1.5,nodes:[],nodeGfx:_pepNodeGfx,lastNX:this.p.x,lastNY:this.p.y};
-        for(let pi=0;pi<18;pi++){const ang=pi*Math.PI*2/18;const go={px:this.p.x,py:this.p.y,life:1};const gfx=this.add.graphics().setDepth(24);
-          this.tweens.add({targets:go,px:this.p.x+Math.cos(ang)*(30+Math.random()*70),py:this.p.y+Math.sin(ang)*(30+Math.random()*70),life:0,duration:350+Math.random()*150,ease:'Quad.easeOut',
-            onUpdate:()=>{gfx.clear();gfx.fillStyle(0xff6600,go.life*0.9);gfx.fillCircle(go.px,go.py,3+go.life*4);},
-            onComplete:()=>gfx.destroy()});}
+        // 辣椒噴火：往前噴火 1.6 秒（方向鍵可以慢慢轉），噴到的人一直往後退＋變熟；後座力把自己往後推
+        const _pdx=this.lastDir.x||(this.lastDir.y?0:1), _pdy=this.lastDir.y||0, _pdn=Math.hypot(_pdx,_pdy)||1;
+        this.ultState={type:'pepper',timer:BBQ_UL.pepT,noMove:true,dx:_pdx/_pdn,dy:_pdy/_pdn,t:0,hitCd:{},said:{},gfx:this.add.graphics().setDepth(9.6).setBlendMode(Phaser.BlendModes.ADD)};
         this.cameras.main.shake(150,0.010);
-        this.showPop('🌶 辣椒素噴霧！速度 +50%！踩到辣椒素的人會嗆到彈開、更容易撞飛！');
+        this.showPop('🌶 辣椒噴火！'+bbqTK('方向鍵','搖桿')+'可以轉方向；後座力會把你往後推，小心掉下去！');
         break;}
       case 'corn':{
         // 加特林爆裂：速度減半＋每0.2秒自動射擊 (5秒)
@@ -9181,15 +9185,10 @@ class GameScene extends Phaser.Scene {
         this.showPop('🍿 加特林爆裂！5 秒狂射爆米花，會自動追著人打！');
         break;}
       case 'wing':{
-        // 火海轟炸：飛起＋準心＋3次投彈 (3.5秒)
-        const _wAimGfx=this.add.graphics().setDepth(86);
-        this.ultState={type:'wing',timer:3.5,flying:true,bombs:3,bombTimer:1.0,aimX:this.p.x,aimY:this.p.y,aimGfx:_wAimGfx};
-        if(this.playerSprite)this.tweens.add({targets:this.playerSprite,alpha:0.08,scaleX:0.3,scaleY:0.3,duration:350});
-        for(let wi=0;wi<10;wi++){const ang=wi*Math.PI*2/10;const go={r:0};const wfx=this.add.graphics().setDepth(22);
-          this.tweens.add({targets:go,r:1,delay:wi*25,duration:380,ease:'Quad.easeOut',
-            onUpdate:()=>{wfx.clear();wfx.lineStyle(3*(1-go.r),0xaaffff,1-go.r);wfx.strokeCircle(W/2+Math.cos(ang)*W*0.52,H/2+Math.sin(ang)*H*0.52,go.r*55);},
-            onComplete:()=>wfx.destroy()});}
-        this.showPop('🪽 火海轟炸！'+bbqTK('方向鍵','搖桿')+'移動準心，[S]投彈！');
+        // 雞翅俯衝：飛上天（碰不到、不會變熟）→ 方向鍵移動地上的落點影子 → 按 S 或時間到就俯衝砸下去（正中央最強）
+        this.ultState={type:'wing',phase:'up',t:0,ft:0,timer:99,flying:true,heatStop:true,g0:this._ghostT||0,lift:0,gfx:this.add.graphics().setDepth(9.7),fx:this.add.graphics().setDepth(10.8)};
+        this._ghostT=99;
+        this.showPop('🪽 雞翅俯衝！'+bbqTK('方向鍵','搖桿')+'移動影子，按 S 俯衝砸下去！');
         break;}
       case 'tofu':{
         // 冷卻護盾：附近的人凍住 2.5 秒 + 凍脆 6 秒；自己 5 秒不怕火、不會被烤熟。
@@ -9217,24 +9216,20 @@ class GameScene extends Phaser.Scene {
         this.showPop('🧊 冷卻護盾！附近的人凍脆了：6 秒內撞他飛 2.5 倍！');
         break;}
       case 'bacon':{
-        this.enemyCC.slow=Math.max(this.enemyCC.slow,14); this.enemies.forEach(e=>{ if(e.alive) e._smokeT=this.time.now+9000; }); // 煙燻：9 秒內撞人飛 1.6 倍
-        for(let si=0;si<24;si++){
-          const sx=G.x+40+Math.random()*(G.w-80);
-          const sy=G.y+40+Math.random()*(G.h-80);
-          this.time.delayedCall(si*55,()=>{
-            if(!this.alive) return;
-            const smoke={v:0};const sfx=this.add.graphics().setDepth(24);
-            this.tweens.add({targets:smoke,v:1,duration:3200,ease:'Quad.easeInOut',
-              onUpdate:()=>{sfx.clear();
-                const rise=smoke.v>0.55?1-smoke.v*1.7:smoke.v*1.7;
-                const r1=smoke.v*90, r2=smoke.v*65, r3=smoke.v*48;
-                sfx.fillStyle(0x553322,rise*0.72);sfx.fillCircle(sx,sy,r1);
-                sfx.fillStyle(0x886644,rise*0.55);sfx.fillCircle(sx+18,sy-14,r2);
-                sfx.fillStyle(0xbbaa88,rise*0.30);sfx.fillCircle(sx-12,sy-8,r3);},
-              onComplete:()=>sfx.destroy()});
-          });
+        // 培根捲：把最近的對手捲起來帶著走（按 A 或時間到就往前甩出去）；旁邊沒人 → 自己捲成球滾出去
+        let _bv=-1, _bd=BBQ_UL.baconR;
+        this.enemies.forEach((e,i)=>{ if(!this._ulOk(e)||this._tmMate(null,e)) return; const d=Math.hypot(e.x-this.p.x,e.y-this.p.y); if(d<_bd){_bd=d;_bv=i;} });
+        const _bg=this.add.graphics().setDepth(10.6);
+        if(_bv>=0){
+          const e=this.enemies[_bv]; this.tweens.killTweensOf(e); e.vx=0; e.vy=0; e.stunTimer=Math.max(e.stunTimer||0,0.2);
+          e._lastHitBy='player'; e._lastHitT=this.time.now;
+          this.ultState={type:'bacon',phase:'grab',timer:BBQ_UL.baconT,victim:_bv,spdMul:1.2,gfx:_bg,t:0};
+          this.showPop('🥓 培根捲！捲住 '+(e.label||'對手')+'，按 A 或 2 秒後往前甩出去！');
+        } else {
+          const dx=this.lastDir.x||(this.lastDir.y?0:1), dy=this.lastDir.y||0, dn=Math.hypot(dx,dy)||1;
+          this.ultState={type:'bacon',phase:'roll',timer:BBQ_UL.rollT,dx:dx/dn,dy:dy/dn,noMove:true,gfx:_bg,t:0,hitSet:new Set()};
+          this.showPop('🥓 旁邊沒人！自己捲成培根球滾出去！');
         }
-        this.showPop('🥓 煙燻覆蓋！全場減速 14 秒，9 秒內撞人飛 1.6 倍！');
         break;}
       case 'saury':{
         // 魚骨連射：彈珠模式，自動衝撞邊緣彈來彈去 5 秒，碰到人立刻飛出
@@ -9326,133 +9321,41 @@ class GameScene extends Phaser.Scene {
         return true;
       });
     } else if(us.type==='beef'){
-      if(us.phase==='aim'){
-        us.aimTimer-=dt;
-        // 方向跟著玩家輸入即時更新
-        const _ld=this.lastDir;
-        if(Math.abs(_ld.x)>0||Math.abs(_ld.y)>0){const _dn=Math.hypot(_ld.x,_ld.y)||1;us.dx=_ld.x/_dn;us.dy=_ld.y/_dn;}
-        const _bDist=350;
-        const _btX=Phaser.Math.Clamp(this.p.x+us.dx*_bDist,G.x+25,G.x+G.w-25);
-        const _btY=Phaser.Math.Clamp(this.p.y+us.dy*_bDist,G.y+25,G.y+G.h-25);
-        const _bprog=Phaser.Math.Clamp(1-(us.aimTimer/3.0),0,1);
-        const _bA=0.3+_bprog*0.65;
-        us.aimGfx.clear();
-        us.aimGfx.lineStyle(8+_bprog*6,0xff6600,_bA*0.28);
-        us.aimGfx.lineBetween(this.p.x,this.p.y,_btX,_btY);
-        us.aimGfx.lineStyle(2+_bprog*4,_bprog>0.7?0xffff88:0xffaa00,_bA);
-        us.aimGfx.lineBetween(this.p.x,this.p.y,_btX,_btY);
-        us.aimGfx.fillStyle(0xffaa00,_bA*0.85);
-        us.aimGfx.fillCircle(_btX,_btY,5+_bprog*7);
-        if(Math.random()<0.45+_bprog*0.45){
-          const _bt=Math.random();
-          const _bpx=this.p.x+(_btX-this.p.x)*_bt,_bpy=this.p.y+(_btY-this.p.y)*_bt;
-          const _bcp={a:0.7};const _bcg=this.add.graphics().setDepth(25);
-          this.tweens.add({targets:_bcp,a:0,duration:150+Math.random()*100,
-            onUpdate:()=>{_bcg.clear();_bcg.fillStyle(0xff9900,_bcp.a);_bcg.fillCircle(_bpx,_bpy,2+_bcp.a*3);},
-            onComplete:()=>_bcg.destroy()});
-        }
-        // 倒數文字
-        if(!us.cntTxt||!us.cntTxt.scene){us.cntTxt=this.add.text(0,0,'',{fontSize:'40px',color:'#ffcc00',stroke:'#000',strokeThickness:5,fontFamily:'sans-serif',fontStyle:'bold'}).setOrigin(0.5).setDepth(32);}
-        us.cntTxt.setText(Math.ceil(us.aimTimer)+'').setPosition(this.p.x,this.p.y-56);
-        if(us.aimTimer<=0){
-          us.phase='dash'; us.flying=true; us.aimGfx.clear();
-          if(us.cntTxt&&us.cntTxt.scene){us.cntTxt.destroy();us.cntTxt=null;}
-          us.targetX=_btX; us.targetY=_btY; us.dashSpd=900;
-          this.cameras.main.shake(260,0.022);
-          const _bdf={r:0};const _bdg=this.add.graphics().setDepth(27);
-          this.tweens.add({targets:_bdf,r:1,duration:200,ease:'Quad.easeOut',
-            onUpdate:()=>{_bdg.clear();_bdg.lineStyle(8*(1-_bdf.r),0xff8800,1-_bdf.r);_bdg.strokeCircle(this.p.x,this.p.y,_bdf.r*70);},
-            onComplete:()=>_bdg.destroy()});
-          this.showPop('🥩 衝！');
-        }
-      } else if(us.phase==='dash'){
-        const _btx=us.targetX-this.p.x,_bty=us.targetY-this.p.y;
-        const _bdist=Math.hypot(_btx,_bty);
-        const _bstep=us.dashSpd*dt;
-        if(_bdist<=_bstep){
-          this.p.x=us.targetX; this.p.y=us.targetY;
-          if(this.playerSprite)this.playerSprite.setPosition(this.p.x,this.p.y);
-          this._clearUltState();
-        } else {
-          this.p.x+=_btx/_bdist*_bstep; this.p.y+=_bty/_bdist*_bstep;
-          if(this.playerSprite)this.playerSprite.setPosition(this.p.x,this.p.y);
-          if(Math.random()<0.7){
-            const _btr={a:0.8};const _btg=this.add.graphics().setDepth(21);
-            const _btpx=this.p.x,_btpy=this.p.y;
-            this.tweens.add({targets:_btr,a:0,duration:110,
-              onUpdate:()=>{_btg.clear();_btg.fillStyle(0xff8800,_btr.a);_btg.fillCircle(_btpx,_btpy,10+_btr.a*6);},
-              onComplete:()=>_btg.destroy()});
-          }
-          this.enemies.forEach((e,i)=>{
-            if(!e.alive||us.hitSet.has(i))return;
-            if(Math.hypot(this.p.x-e.x,this.p.y-e.y)<42){ /* 命中距離要大於碰撞分離距離 38（2×CR），否則撞不到 */
-              us.hitSet.add(i);
-              const _bperpX=-us.dy,_bperpY=us.dx;
-              const _bdot=(e.x-this.p.x)*_bperpX+(e.y-this.p.y)*_bperpY;
-              const _bsx=_bdot>=0?_bperpX:-_bperpX,_bsy=_bdot>=0?_bperpY:-_bperpY;
-              this.tweens.add({targets:e,x:e.x+_bsx*380,y:e.y+_bsy*380,duration:280,ease:'Cubic.easeOut',
-                onComplete:()=>this.checkEnemyFall(e,i)});
-              const _bhf={r:0};const _bhg=this.add.graphics().setDepth(26);
-              this.tweens.add({targets:_bhf,r:1,duration:200,
-                onUpdate:()=>{_bhg.clear();_bhg.lineStyle(5*(1-_bhf.r),0xffaa00,1-_bhf.r);_bhg.strokeCircle(e.x,e.y,_bhf.r*45);},
-                onComplete:()=>_bhg.destroy()});
-              this.cameras.main.shake(160,0.014);
-              this.showPop('🥩 側飛！');
-            }
-          });
-        }
+      us.t+=dt;
+      const sd=us.side, hx=sd.x?(sd.x<0?G.x:G.x+G.w/2):G.x, hy=sd.x?G.y:(sd.y<0?G.y:G.y+G.h/2), hw=sd.x?G.w/2:G.w, hh=sd.x?G.h:G.h/2;
+      const g=us.gfx; g.clear();
+      if(us.phase==='warn'){
+        const pr=Math.min(1,us.t/us.warn), pul=0.5+0.5*Math.sin(us.t*(10+pr*14));
+        g.fillStyle(0xffd34d,0.10+0.14*pul); g.fillRect(hx,hy,hw,hh);
+        g.lineStyle(4,0xffe08a,0.55+0.4*pul); g.strokeRect(hx+2,hy+2,hw-4,hh-4);
+        this._beefSpat(us,hx,hy,hw,hh,0,pr);
+        if(us.t>=us.warn){ us.phase='flip'; us.ft=0; this._beefFlip(us,hx,hy,hw,hh); }
+      } else {
+        us.ft+=dt; const fp=Math.min(1,us.ft/0.45);
+        g.fillStyle(0xffffff,0.35*(1-fp)); g.fillRect(hx,hy,hw,hh);
+        this._beefSpat(us,hx,hy,hw,hh,fp,1);
       }
     } else if(us.type==='mushroom'){
-      // 每 0.35 秒在玩家周圍噴出一朵霧氣
-      us.fogTimer-=dt;
-      if(us.fogTimer<=0){
-        const fx=this.p.x+(Math.random()-0.5)*50, fy=this.p.y+(Math.random()-0.5)*50;
-        const maxR=70+Math.random()*40;
-        const cloud={x:fx,y:fy,r:0,maxR,life:4.5+Math.random()*1.5};
-        us.fogClouds.push(cloud);
-        us.fogTimer=0.32;
-      }
-      // 更新所有霧氣雲（擴張 + 消退）
-      us.fogClouds=us.fogClouds.filter(c=>{
-        c.life-=dt;
-        if(c.r<c.maxR) c.r=Math.min(c.maxR,c.r+c.maxR*dt*0.55);
-        return c.life>0;
-      });
-      // 繪製霧氣
-      const _fg=us.fogGfx; _fg.clear();
-      us.fogClouds.forEach(c=>{
-        const fade=Math.min(1,c.life/1.2);
-        _fg.fillStyle(0xbbff88,fade*0.18); _fg.fillCircle(c.x,c.y,c.r);
-        _fg.lineStyle(1,0x88ff44,fade*0.35); _fg.strokeCircle(c.x,c.y,c.r);
-      });
-      // 計算每個敵人在霧中的累積時間 → 達 1.8 秒則定身
-      const FOG_STUN=1.0;
-      this.enemies.filter(e=>e.alive).forEach(e=>{
-        const inFog=us.fogClouds.some(c=>Math.hypot(c.x-e.x,c.y-e.y)<c.r);
-        if(inFog){
-          e._fogExp=(e._fogExp||0)+dt; e._smokeT=this.time.now+700; // 霧裡：撞人飛 1.6 倍
-          // 視覺提示：霧中敵人泛綠光
-          if(Math.random()<0.15){
-            const gp={x:e.x+(Math.random()-0.5)*30,y:e.y+(Math.random()-0.5)*30,a:0.7};
-            const gpf=this.add.graphics().setDepth(25);
-            this.tweens.add({targets:gp,a:0,duration:400,
-              onUpdate:()=>{gpf.clear();gpf.fillStyle(0x88ff44,gp.a*0.55);gpf.fillCircle(gp.x,gp.y,5);},
-              onComplete:()=>gpf.destroy()});
-          }
-          if(e._fogExp>=FOG_STUN){
-            e.stunTimer=Math.max(e.stunTimer||0,2.0);
-            e._fogExp=0; // 重置，避免連續觸發
-            // 定身特效：綠色衝擊環
-            const sr={r:0};const sfx=this.add.graphics().setDepth(26);
-            this.tweens.add({targets:sr,r:1,duration:380,ease:'Quad.easeOut',
-              onUpdate:()=>{sfx.clear();sfx.lineStyle(5*(1-sr.r),0x44ff44,1-sr.r);sfx.strokeCircle(e.x,e.y,sr.r*55);},
-              onComplete:()=>sfx.destroy()});
-            this.showPop('🍄 孢子定身！');
-          }
-        } else {
-          // 離開霧氣後緩慢消退
-          if(e._fogExp>0) e._fogExp=Math.max(0,e._fogExp-dt*0.8);
-        }
+      us.t+=dt; const g=us.gfx; g.clear();
+      const grow=Math.min(1,us.t/0.35), fade=Math.min(1,us.timer/0.5)*(us.timer<1.5?0.55+0.45*Math.abs(Math.sin(us.t*10)):1);
+      us.ms.forEach(m=>{
+        m.sq=Math.max(0,m.sq-dt*3.5);
+        this.enemies.forEach((e,i)=>{
+          if(!this._ulOk(e)) return;
+          const k=e.pid||('a'+i); if((m.cd[k]||0)>us.t) return;
+          const d=Math.hypot(e.x-m.x,e.y-m.y); if(d>=BBQ_UL.mushR+19) return;
+          let nx=(e.x-m.x)/(d||1), ny=(e.y-m.y)/(d||1); if(d<0.5){nx=1;ny=0;}
+          if(this._skillHit(e,i,nx,ny,BBQ_UL.mushF*this._ultKnockMul(e),300)){ m.cd[k]=us.t+0.6; m.sq=1; this._floatTxt(m.x,m.y-42,'啵～','#ffe9c4'); this._addTrauma(0.2,0.5); }
+        });
+        if(grow<0.05) return;
+        const sq=m.sq, sx=(1+0.35*sq)*grow, sy=(1-0.3*sq)*grow, x=m.x, y=m.y, bob=Math.sin(us.t*3+m.ph)*1.5*(1-sq), cy=y-8*sy+bob;
+        g.fillStyle(0x000000,0.18*fade); g.fillEllipse(x,y+12,36*sx,10*sy);
+        g.fillStyle(0x5a3418,fade); g.fillEllipse(x,y+5*sy,21*sx,25*sy);
+        g.fillStyle(0xf3e3c3,fade); g.fillEllipse(x,y+5*sy,16*sx,21*sy);
+        g.fillStyle(0x5a3418,fade); g.fillEllipse(x,cy,48*sx,31*sy);
+        g.fillStyle(0xc98a4b,fade); g.fillEllipse(x,cy-1,42*sx,25*sy);
+        g.fillStyle(0xe0a86a,fade*0.8); g.fillEllipse(x-5*sx,cy-5*sy,20*sx,9*sy);
+        g.fillStyle(0xfff4dc,0.95*fade); g.fillCircle(x-10*sx,cy-3*sy,3.6*grow); g.fillCircle(x+6*sx,cy-6*sy,3*grow); g.fillCircle(x+13*sx,cy+1*sy,2.4*grow); g.fillCircle(x-1*sx,cy+3*sy,2.2*grow);
       });
     } else if(us.type==='corn'){
       us.shootTimer-=dt;
@@ -9485,21 +9388,40 @@ class GameScene extends Phaser.Scene {
         us.shootTimer=0.08;
       }
     } else if(us.type==='wing'){
-      const _aimSpd=200;
-      if(GKEYS['ArrowLeft']||this.keys.left.isDown) us.aimX-=_aimSpd*dt;
-      if(GKEYS['ArrowRight']||this.keys.right.isDown) us.aimX+=_aimSpd*dt;
-      if(GKEYS['ArrowUp']||this.keys.up.isDown) us.aimY-=_aimSpd*dt;
-      if(GKEYS['ArrowDown']||this.keys.down.isDown) us.aimY+=_aimSpd*dt;
-      us.aimX=Phaser.Math.Clamp(us.aimX,G.x+20,G.x+G.w-20);
-      us.aimY=Phaser.Math.Clamp(us.aimY,G.y+20,G.y+G.h-20);
-      const _ag=us.aimGfx;_ag.clear();
-      const _pulse=0.7+0.3*Math.sin(us.timer*8);
-      _ag.lineStyle(3,0xff2200,_pulse*0.9);_ag.strokeCircle(us.aimX,us.aimY,34);
-      _ag.lineStyle(2,0xff5500,_pulse*0.7);
-      _ag.lineBetween(us.aimX-50,us.aimY,us.aimX-28,us.aimY);_ag.lineBetween(us.aimX+28,us.aimY,us.aimX+50,us.aimY);
-      _ag.lineBetween(us.aimX,us.aimY-50,us.aimX,us.aimY-28);_ag.lineBetween(us.aimX,us.aimY+28,us.aimX,us.aimY+50);
-      us.bombTimer-=dt;
-      if(us.bombTimer<=0&&us.bombs>0) this.dropWingBomb();
+      us.t+=dt; const g=us.gfx; g.clear(); const fg=us.fx; fg.clear();
+      this._ghostT=Math.max(this._ghostT||0,1); // 在天上：碰不到（_updateGhosts 不會扣、不會閃）
+      if(us.phase==='up'){ us.lift=Math.min(1,us.t/0.35)*110; if(us.t>=0.35){ us.phase='fly'; us.ft=0; } }
+      else if(us.phase==='fly'){
+        us.ft+=dt; us.lift=110+Math.sin(us.ft*9)*8;
+        let mx=0,my=0;
+        if(GKEYS['ArrowLeft']||this.keys.left.isDown) mx-=1;
+        if(GKEYS['ArrowRight']||this.keys.right.isDown) mx+=1;
+        if(GKEYS['ArrowUp']||this.keys.up.isDown) my-=1;
+        if(GKEYS['ArrowDown']||this.keys.down.isDown) my+=1;
+        const mn=Math.hypot(mx,my);
+        if(mn>0){
+          const pad=(this.shrinkPad||0)+24, cr=this._coreR();
+          const nx=Phaser.Math.Clamp(this.p.x+mx/mn*BBQ_UL.wingV*dt,G.x+pad,G.x+G.w-pad), ny=Phaser.Math.Clamp(this.p.y+my/mn*BBQ_UL.wingV*dt,G.y+pad,G.y+G.h-pad);
+          const okAt=(x,y)=>this._skOk(x,y)&&!(cr>0&&Math.hypot(x-(G.x+G.w/2),y-(G.y+G.h/2))<cr+22); // 落點不會選在洞上
+          if(okAt(nx,ny)){ this.p.x=nx; this.p.y=ny; } else if(okAt(nx,this.p.y)) this.p.x=nx; else if(okAt(this.p.x,ny)) this.p.y=ny;
+        }
+        if(us.dive||us.ft>=BBQ_UL.wingT){ us.phase='dive'; us.dv=0; }
+      } else if(us.phase==='dive'){
+        us.dv+=dt; const k=Math.min(1,us.dv/0.2); us.lift=(1-k*k)*120;
+        if(k>=1){ us.phase='land'; us.lt=0; us.lift=0; this._wingSlam(us); }
+      } else { us.lt+=dt; us.lift=0; if(us.lt>=0.3){ this._clearUltState(); return; } }
+      if(us.phase!=='land'){
+        const R=BBQ_UL.wingR, pul=0.5+0.5*Math.sin(us.t*8), sh=Math.min(1,us.lift/110);
+        g.fillStyle(0x000000,0.14+0.14*sh); g.fillEllipse(this.p.x,this.p.y+14,40+60*sh,16+24*sh);
+        g.lineStyle(3,0xfff1c9,(0.3+0.35*pul)*sh); g.strokeCircle(this.p.x,this.p.y+6,R*(0.35+0.65*sh));
+        g.lineStyle(2,0xfff1c9,0.25*sh); g.strokeCircle(this.p.x,this.p.y+6,R*0.25);
+        for(let j=0;j<6;j++){ // 掉下來的羽毛（只是畫面：用時間和編號算，不抽亂數）
+          const f=(us.t*0.8+j/6)%1, top=this.p.y-us.lift-10;
+          const fx=this.p.x+Math.sin(j*2.3+1)*26+Math.sin(f*7+j)*9, fy=top+f*(us.lift+14);
+          fg.fillStyle(0xfff6e6,0.9*(1-f)*sh); fg.fillEllipse(fx,fy,9,4);
+          fg.lineStyle(1,0xc9a57a,0.7*(1-f)*sh); fg.lineBetween(fx-4,fy,fx+4,fy);
+        }
+      }
     } else if(us.type==='shrimp'){
       if(us.phase==='aim'){
         us.aimTimer-=dt;
@@ -9595,23 +9517,28 @@ class GameScene extends Phaser.Scene {
         us.absorbTimer=0;
       }
     } else if(us.type==='bacon'){
-      us.spinAngle+=dt*25;
-      const _sg=us.spinGfx;_sg.clear();
-      for(let bi=0;bi<8;bi++){const a=us.spinAngle+bi*Math.PI/4;const r=20+8*Math.sin(us.spinAngle*2+bi);
-        _sg.fillStyle(0xff6600,0.7);_sg.fillCircle(this.p.x+Math.cos(a)*r,this.p.y+Math.sin(a)*r,4);}
-      us.heatTimer-=dt;
-      if(us.heatTimer<=0){
-        this.enemies.filter(e=>e.alive).forEach(e=>{
-          const d=Math.hypot(this.p.x-e.x,this.p.y-e.y);
-          if(d<52){e.heat=Math.min(100,e.heat+12*dt);e.vx+=(e.x-this.p.x)/(d||1)*0.7;e.vy+=(e.y-this.p.y)/(d||1)*0.7;}
+      us.t+=dt; const g=us.gfx; g.clear();
+      if(us.phase==='grab'){
+        const e=this.enemies[us.victim];
+        if(!e||!this._ulOk(e)) us.timer=Math.min(us.timer,0);
+        else {
+          let fx=this.lastDir.x||0, fy=this.lastDir.y||0; const fn=Math.hypot(fx,fy); if(fn<0.01){fx=1;fy=0;} else {fx/=fn;fy/=fn;}
+          const kf=Math.min(1,dt*14); e.x+=(this.p.x+fx*44-e.x)*kf; e.y+=(this.p.y+fy*44-e.y)*kf;
+          e.vx=0; e.vy=0; e.stunTimer=Math.max(e.stunTimer||0,0.2);
+          this._baconDraw(g,e.x,e.y,us.t,1);
+          if(us.timer<=0){ this._baconFling(); return; }
+        }
+      } else if(us.phase==='roll'){
+        const nx=this.p.x+us.dx*BBQ_UL.rollV*dt, ny=this.p.y+us.dy*BBQ_UL.rollV*dt;
+        if(this._skOk(nx,ny)&&inGrill(nx,ny,22)){ this.p.x=nx; this.p.y=ny; } else us.timer=Math.min(us.timer,0);
+        this.enemies.forEach((e,i)=>{
+          if(!this._ulOk(e)||us.hitSet.has(i)) return;
+          const d=Math.hypot(e.x-this.p.x,e.y-this.p.y); if(d>=42) return;
+          us.hitSet.add(i);
+          let hx=(e.x-this.p.x)/(d||1)*0.5+us.dx*0.8, hy=(e.y-this.p.y)/(d||1)*0.5+us.dy*0.8; const hn=Math.hypot(hx,hy)||1;
+          if(this._skillHit(e,i,hx/hn,hy/hn,BBQ_UL.rollF*this._ultKnockMul(e),320)){ this._floatTxt(e.x,e.y-48,'滾！','#ffd08a'); this._addTrauma(0.3,0.6); }
         });
-        if(Math.random()<0.45){
-          const sa=Math.random()*Math.PI*2,sr=12+Math.random()*22;
-          const sp={px:this.p.x+Math.cos(sa)*sr,py:this.p.y+Math.sin(sa)*sr,life:1};const sfx=this.add.graphics().setDepth(27);
-          this.tweens.add({targets:sp,life:0,duration:140+Math.random()*90,
-            onUpdate:()=>{sfx.clear();sfx.fillStyle(0xffaa00,sp.life*0.9);sfx.fillCircle(sp.px,sp.py,sp.life*4);},
-            onComplete:()=>sfx.destroy()});}
-        us.heatTimer=0;
+        this._baconDraw(g,this.p.x,this.p.y,us.t*3,1.2);
       }
     } else if(us.type==='saury'){
       // 彈珠模式：自動高速移動，碰邊反彈，碰敵人立刻飛出
@@ -9654,32 +9581,31 @@ class GameScene extends Phaser.Scene {
         }
       });
     } else if(us.type==='pepper'){
-      const moved=Math.hypot(this.p.x-us.lastNX,this.p.y-us.lastNY);
-      if(moved>=20){
-        us.nodes.push({x:this.p.x,y:this.p.y,life:8.0,hitMap:{}});
-        us.lastNX=this.p.x; us.lastNY=this.p.y;
-      }
-      us.nodes=us.nodes.filter(n=>{n.life-=dt;return n.life>0;});
+      us.t+=dt;
+      { const lx=this.lastDir.x, ly=this.lastDir.y; // 方向鍵：火慢慢轉過去
+        if(Math.hypot(lx,ly)>0.01){ const ta=Math.atan2(ly,lx), ca=Math.atan2(us.dy,us.dx); let da=ta-ca; while(da>Math.PI) da-=Math.PI*2; while(da<-Math.PI) da+=Math.PI*2; const na=ca+Phaser.Math.Clamp(da,-4*dt,4*dt); us.dx=Math.cos(na); us.dy=Math.sin(na); } }
+      // 後座力：自己往後退
+      this.p.x-=us.dx*BBQ_UL.pepBack*dt; this.p.y-=us.dy*BBQ_UL.pepBack*dt;
+      if(this.alive&&!this._pOut&&!inGrill(this.p.x,this.p.y)){ this._clearUltState(); this.subTxt.setText('被自己的火噴下去了！'); this.endGame(false); return; }
+      const L=BBQ_UL.pepL, tn=Math.tan(BBQ_UL.pepA), ox=this.p.x+us.dx*18, oy=this.p.y+us.dy*18, grow=Math.min(1,us.t/0.15), len=L*grow;
       this.enemies.forEach((e,i)=>{
-        if(!e.alive) return;
-        us.nodes.forEach(n=>{
-          if((n.hitMap[i]||0)>0){n.hitMap[i]-=dt;return;}
-          if(Math.hypot(n.x-e.x,n.y-e.y)<28){
-            e.capsaicinTimer=3.0;
-            n.hitMap[i]=3.0;
-            { const _d=Math.hypot(e.x-n.x,e.y-n.y)||1; e._smokeT=this.time.now+3000; e.heat=Math.min(100,(e.heat||0)+6); e._lastHitBy='player'; e._lastHitT=this.time.now; // 嗆到彈開 + 3 秒易飛
-              this._charImpact(e.anim,(e.x-n.x)/_d,(e.y-n.y)/_d,0.8); this._floatTxt(e.x,e.y-50,'🌶 嗆！','#ff8a3a');
-              this.tweens.add({targets:e,x:e.x+(e.x-n.x)/_d*85,y:e.y+(e.y-n.y)/_d*85,duration:200,ease:'Quad.easeOut',onComplete:()=>this.checkEnemyFall(e,i)}); }
-            if(this.enemySprites[i]){this.enemySprites[i].setTint(0xff8800);this.time.delayedCall(300,()=>{if(this.enemySprites[i])this.enemySprites[i].clearTint();});}
-          }
-        });
+        if(!this._ulOk(e)) return;
+        const k=e.pid||('a'+i); if((us.hitCd[k]||0)>us.t) return;
+        const rx=e.x-ox, ry=e.y-oy, al=rx*us.dx+ry*us.dy; if(al<-12||al>len+16) return;
+        if(Math.abs(-rx*us.dy+ry*us.dx)>Math.max(18,al*tn)+16) return;
+        us.hitCd[k]=us.t+0.25;
+        if(this._skillHit(e,i,us.dx,us.dy,BBQ_UL.pepF*this._ultKnockMul(e),220)){
+          e.heat=Math.min(100,(e.heat||0)+BBQ_UL.pepHeat);
+          if(!us.said[k]){ us.said[k]=1; this._floatTxt(e.x,e.y-48,'🔥 燙！','#ffb43c'); }
+        }
       });
-      us.nodeGfx.clear();
-      us.nodes.forEach(n=>{
-        const alpha=(n.life/8)*0.85;
-        us.nodeGfx.fillStyle(0xff6600,alpha);
-        us.nodeGfx.fillCircle(n.x,n.y,10);
-      });
+      const g=us.gfx; g.clear(); const fade=Math.min(1,us.timer/0.2);
+      for(let j=0;j<18;j++){ // 火（只是畫面：用時間和編號算，不抽亂數）
+        const f=(us.t*2.6+j/18)%1, r1=((j*7919)%97)/97, al=f*len, sp=(r1*2-1)*al*tn*0.85;
+        const x=ox+us.dx*al-us.dy*sp, y=oy+us.dy*al+us.dx*sp;
+        g.fillStyle(f<0.25?0xfff4c0:(f<0.6?0xffb040:0xff6418),0.95*Math.pow(1-f,0.6)*fade); g.fillCircle(x,y,6+f*18);
+      }
+      g.fillStyle(0xfff6d0,0.85*fade); g.fillCircle(ox,oy,9);
     }
     if(us.timer<=0) this._clearUltState();
   }
@@ -9694,11 +9620,11 @@ class GameScene extends Phaser.Scene {
     if(us.cntTxt&&us.cntTxt.scene) us.cntTxt.destroy();
     if(us.nodeGfx) us.nodeGfx.destroy();
     if(us.projGfx) us.projGfx.destroy();
-    if(us.type==='wing'&&us.flying){
-      this.p.x=Phaser.Math.Clamp(us.aimX,G.x+25,G.x+G.w-25);
-      this.p.y=Phaser.Math.Clamp(us.aimY,G.y+25,G.y+G.h-25);
-      if(this.playerSprite)this.playerSprite.setPosition(this.p.x,this.p.y);
-    }
+    if(us.gfx&&us.gfx.scene) us.gfx.destroy();
+    if(us.spat&&us.spat.scene) us.spat.destroy();
+    if(us.fx&&us.fx.scene) us.fx.destroy();
+    if(us.type==='bacon'&&us.phase==='grab'){ const e=this.enemies[us.victim]; if(e) e.stunTimer=0; } // 還捲著就放開
+    if(us.type==='wing'){ this._ghostT=us.g0||0; } // 落地：回到起飛前的無敵時間
     if(this.playerSprite){
       const sc=this.playerSprite.baseScale||0.26;
       this.tweens.add({targets:this.playerSprite,scaleX:sc,scaleY:sc,alpha:1,duration:300});
@@ -9733,40 +9659,68 @@ class GameScene extends Phaser.Scene {
     else this.showPop('⚡ 閃現！剩餘'+this.ultState.blinks+'次');
   }
 
-  dropWingBomb(){
-    if(!this.ultState||!this.ultState.flying||!this.ultState.bombs) return;
-    const bx=this.ultState.aimX,by=this.ultState.aimY;
-    this.ultState.bombs--;
-    this.ultState.bombTimer=1.05;
-    const _b={r:0};const _bf=this.add.graphics().setDepth(86);
-    this.tweens.add({targets:_b,r:1,duration:330,ease:'Quad.easeOut',
-      onUpdate:()=>{_bf.clear();_bf.fillStyle(0xffffff,1-_b.r*0.55);_bf.fillCircle(bx,by,_b.r*85);_bf.lineStyle(8*(1-_b.r),0xff4400,1-_b.r);_bf.strokeCircle(bx,by,_b.r*105);},
-      onComplete:()=>_bf.destroy()});
-    for(let fi=0;fi<22;fi++){
-      const ang=Math.random()*Math.PI*2,dst=30+Math.random()*85;
-      const go={px:bx,py:by,life:1};const gfx=this.add.graphics().setDepth(25);
-      this.tweens.add({targets:go,px:bx+Math.cos(ang)*dst,py:by+Math.sin(ang)*dst,life:0,duration:360+Math.random()*160,ease:'Quad.easeOut',
-        onUpdate:()=>{gfx.clear();gfx.fillStyle(Math.random()<0.5?0xff4400:0xffcc00,go.life*0.9);gfx.fillCircle(go.px,go.py,4+go.life*6);},
-        onComplete:()=>gfx.destroy()});}
-    this.cameras.main.shake(320,0.022);
-    this.enemies.forEach((e,i)=>{
-      if(!e.alive)return;
-      const d=Math.hypot(e.x-bx,e.y-by)||1;
-      if(d<130){const force=(1-d/130)*400;const fdx=(e.x-bx)/d,fdy=(e.y-by)/d;
-        this.tweens.add({targets:e,x:e.x+fdx*force,y:e.y+fdy*force,duration:340,ease:'Quad.easeOut',onComplete:()=>this.checkEnemyFall(e,i)});}
-    });
-    if(this.ultState&&this.ultState.bombs<=0){
-      this.showPop('🔥 轟炸完畢！下降中...');
-      this.time.delayedCall(600,()=>{
-        if(!this.alive)return;
-        if(this.ultState&&this.ultState.flying){
-          this.p.x=Phaser.Math.Clamp(this.ultState.aimX,G.x+25,G.x+G.w-25);
-          this.p.y=Phaser.Math.Clamp(this.ultState.aimY,G.y+25,G.y+G.h-25);
-          if(this.playerSprite)this.playerSprite.setPosition(this.p.x,this.p.y);
-          this._clearUltState();
-        }
-      });
+  // ── 大絕共用 ──
+  _ulOk(e){ return !!(e&&e.alive&&!e.isGhost&&!(e._ghostT>0)&&!(e._dropT>0)); } // 大絕打得到的人
+  _wingAir(){ const u=this.ultState; return !!(u&&u.type==='wing'); }       // 雞翅在天上
+  _baconFling(){ // 培根捲：把捲住的人往前甩出去
+    const us=this.ultState; if(!us||us.type!=='bacon'||us.phase!=='grab') return;
+    us.phase='done';
+    const i=us.victim, e=this.enemies[i];
+    if(this._ulOk(e)){
+      let fx=e.x-this.p.x, fy=e.y-this.p.y; const fn=Math.hypot(fx,fy);
+      if(fn<1){ fx=this.lastDir.x||1; fy=this.lastDir.y||0; } const f2=Math.hypot(fx,fy)||1;
+      e.stunTimer=0;
+      if(this._skillHit(e,i,fx/f2,fy/f2,BBQ_UL.baconF*this._ultKnockMul(e),380)){ this._floatTxt(e.x,e.y-52,'捲走！','#ffd08a',true); this._addTrauma(0.55); this.cameras.main.shake(200,0.014); }
     }
+    this._clearUltState();
+  }
+  _baconDraw(g,x,y,t,s){ // 培根條捲在身上（肉 + 肥油條紋）
+    for(let k=0;k<2;k++){
+      const oy=(k?7:-7)*s+Math.sin(t*6+k*2)*1.5*s, w=46*s, h=(k?24:20)*s;
+      g.lineStyle(11*s,0x5a2414,0.95); g.strokeEllipse(x,y+oy,w,h);
+      g.lineStyle(7*s,0xc0604a,0.95); g.strokeEllipse(x,y+oy,w,h);
+      g.lineStyle(2.2*s,0xf8e2cf,0.95); g.strokeEllipse(x,y+oy,w,h);
+    }
+  }
+  _beefSpat(us,hx,hy,hw,hh,fp,pr){ // 大鍋鏟：翻面時沿著那半邊的方向翻過去
+    const g=us.spat; if(!g||!g.scene) return; g.clear();
+    const sd=us.side, ux=sd.x, uy=sd.y, vx=-uy, vy=ux, cx=hx+hw/2, cy=hy+hh/2;
+    const k=Math.cos(fp*Math.PI), lift=Math.sin(fp*Math.PI)*46, a=(fp>0?1-Math.max(0,(fp-0.75)/0.25):0.3+0.5*pr)*0.8;
+    if(a<=0.01) return;
+    const wob=fp>0?0:Math.sin(us.t*18)*4*pr;
+    const P=(u,v)=>({x:cx+ux*(u*k+wob)+vx*v, y:cy+uy*(u*k+wob)+vy*v-lift});
+    const quad=(u0,u1,v0,v1)=>[P(u0,v0),P(u1,v0),P(u1,v1),P(u0,v1)];
+    g.fillStyle(0x3b2416,a); g.fillPoints(quad(38,140,-10,10),true);
+    g.fillStyle(0x9a6232,a); g.fillPoints(quad(41,137,-7,7),true);
+    g.fillStyle(0x6d737c,a); g.fillPoints(quad(28,42,-5,5),true);
+    g.fillStyle(0x2f3237,a); g.fillPoints(quad(-46,32,-62,62),true);
+    g.fillStyle(0xcfd4db,a); g.fillPoints(quad(-43,29,-59,59),true);
+    g.fillStyle(0xeef1f5,a*0.8); g.fillPoints(quad(-43,-31,-59,59),true);
+    g.lineStyle(4,0x8d939c,a); [-30,0,30].forEach(v=>{ const p0=P(-22,v), p1=P(16,v); g.lineBetween(p0.x,p0.y,p1.x,p1.y); });
+  }
+  _beefFlip(us,hx,hy,hw,hh){ // 翻面：那半邊上的人往外彈飛（自己不受影響）
+    const sd=us.side;
+    this.enemies.forEach((e,i)=>{
+      if(!this._ulOk(e)) return;
+      if(e.x<hx||e.x>hx+hw||e.y<hy||e.y>hy+hh) return;
+      const off=sd.x?(e.y-(hy+hh/2))/(hh/2):(e.x-(hx+hw/2))/(hw/2);
+      const dx=sd.x?sd.x:off*0.35, dy=sd.x?off*0.35:sd.y, d=Math.hypot(dx,dy)||1;
+      if(this._skillHit(e,i,dx/d,dy/d,BBQ_UL.beefF*this._ultKnockMul(e),420)) this._floatTxt(e.x,e.y-48,'翻！','#ffe08a');
+    });
+    this._addTrauma(0.6); this.cameras.main.shake(260,0.016);
+    this._floatTxt(hx+hw/2,hy+hh/2-40,'翻面！','#ffe08a',true);
+  }
+  _wingSlam(us){ // 雞翅俯衝落地：正中央最強
+    const R=BBQ_UL.wingR, x=this.p.x, y=this.p.y;
+    this.enemies.forEach((e,i)=>{
+      if(!this._ulOk(e)) return;
+      const d=Math.hypot(e.x-x,e.y-y); if(d>=R) return;
+      let nx=(e.x-x)/(d||1), ny=(e.y-y)/(d||1); if(d<1){ nx=1; ny=0; }
+      this._skillHit(e,i,nx,ny,(120+BBQ_UL.wingF*(1-d/R))*this._ultKnockMul(e),380);
+    });
+    this._skillRing(x,y,R,0xfff1c9,420);
+    this._floatTxt(x,y-70,'咕咕！','#fff1c9',true);
+    this._addTrauma(0.7); this.cameras.main.shake(260,0.02);
   }
 
   spawnUltOrb(){
@@ -10475,19 +10429,19 @@ const Lobby = {
   _roomCode: '',
 
   // Ult names & descriptions (mirrors SelectScene._updateDetail)
-  _UN: {pork:'油爆四濺',beef:'鐵板衝鋒',mushroom:'孢子迷霧',corn:'爆米花連炸',
-    wing:'旋風疾飛',shrimp:'衝擊浪潮',tofu:'冷卻護盾',bacon:'煙燻覆蓋',
-    pepper:'辣椒震波',saury:'魚骨連射'},
+  _UN: {pork:'油爆四濺',beef:'大鍋鏟翻面',mushroom:'彈跳香菇',corn:'爆米花連炸',
+    wing:'雞翅俯衝',shrimp:'衝擊浪潮',tofu:'冷卻護盾',bacon:'培根捲',
+    pepper:'辣椒噴火',saury:'魚骨連射'},
   _UD: {
     pork:'5 秒往四面噴油，踩到就打滑',
-    beef:'蓄力 3 秒後衝鋒，撞到的人彈飛',
-    mushroom:'孢子霧一圈圈擴散，暈眩全場',
+    beef:'人多的那半邊閃 1 秒後整片翻起來，上面的人全彈飛',
+    mushroom:'身邊種 5 朵彈跳香菇 8 秒，碰到就被彈飛',
     corn:'5 秒狂射爆米花，射中彈飛＋定住',
-    wing:'5 秒內速度 ×1.8、推力大增',
-    shrimp:'蓄力 3 秒放出海浪，沿路的人全推走',
+    wing:'飛上天移動影子，按 S 俯衝砸下去',
+    shrimp:'1.5 秒瞄準後放出海浪，沿路的人全推走',
     tofu:'凍住附近的人，6 秒內撞他飛 2.5 倍',
-    bacon:'全場煙霧，對手速度減半',
-    pepper:'衝擊波向外爆開，暈眩全場 2.5 秒',
+    bacon:'捲住最近的人帶著走，按 A 甩出去',
+    pepper:'往前噴火，後座力會把自己往後推',
     saury:'彈珠模式：滿場亂彈，碰到就飛'
   },
 
