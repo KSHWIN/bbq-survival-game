@@ -134,6 +134,14 @@ def body_mat():
         return n.outputs[2]
 
     x, z = sep.outputs[0], sep.outputs[2]
+    noi2 = N.new('ShaderNodeTexNoise')            # fine noise: char speckles / ragged crust edge
+    noi2.inputs['Scale'].default_value = 13.0
+    L.new(tc.outputs['Object'], noi2.inputs['Vector'])
+    noi3 = N.new('ShaderNodeTexNoise')            # very fine: surface grain (bump only)
+    noi3.inputs['Scale'].default_value = 30.0
+    L.new(tc.outputs['Object'], noi3.inputs['Vector'])
+    zc = math_('ADD', z, math_('MULTIPLY', math_('SUBTRACT', noi.outputs[0], 0.5), 0.16))
+    xc = math_('ADD', math_('ABSOLUTE', x), math_('MULTIPLY', math_('SUBTRACT', noi2.outputs[0], 0.5), 0.07))
     wob = math_('MULTIPLY', math_('SUBTRACT', noi.outputs[0], 0.5), 0.16)
     v = math_('ADD', math_('ADD', x, math_('MULTIPLY', z, 0.10)), wob)
     s = math_('SINE', math_('MULTIPLY', v, 2 * math.pi * 3.1))
@@ -141,20 +149,32 @@ def body_mat():
     meat = mix(rng(noi.outputs[0], 0.35, 0.7), (0.80, 0.15, 0.12), (0.62, 0.09, 0.08))
     base = mix(fat, meat, (0.98, 0.76, 0.62))
     # 烤焦：上緣、下緣、左右兩側
-    top = rng(z, 0.50, 0.72)
-    bot = math_('MULTIPLY', rng(math_('MULTIPLY', z, -1), 0.60, 0.75), 0.7)
-    side = rng(math_('ABSOLUTE', x), 0.36, 0.49)
+    top = rng(zc, 0.50, 0.66)
+    bot = math_('MULTIPLY', rng(math_('MULTIPLY', zc, -1), 0.58, 0.72), 0.8)
+    side = rng(xc, 0.37, 0.46)
     cr = math_('MAXIMUM', math_('MAXIMUM', top, bot), side)
     cr = math_('MULTIPLY', cr, math_('ADD', 0.72, math_('MULTIPLY', noi.outputs[0], 0.5)))
-    crust = mix(rng(noi.outputs[0], 0.3, 0.75), (0.50, 0.19, 0.05), (0.26, 0.08, 0.02))
+    crust = mix(rng(noi.outputs[0], 0.3, 0.75), (0.50, 0.17, 0.04), (0.27, 0.08, 0.02))
+    char = math_('MULTIPLY', rng(noi2.outputs[0], 0.60, 0.74), 0.6)
+    crust = mix(char, crust, (0.09, 0.03, 0.012))
     out = mix(cr, base, crust)
     L.new(out, b.inputs['Base Color'])
-    setin(b, 'Roughness', 0.42)
+    # roughness: fat is glossy, meat medium, crust dry
+    rough = math_('ADD', math_('SUBTRACT', 0.46, math_('MULTIPLY', fat, 0.16)), math_('MULTIPLY', cr, 0.30))
+    L.new(rough, b.inputs['Roughness'])
+    # bump: grainy crust, fat stripes slightly raised
+    grain = math_('ADD', math_('MULTIPLY', noi3.outputs[0], 0.6), math_('MULTIPLY', noi2.outputs[0], 0.9))
+    hgt = math_('ADD', math_('ADD', math_('MULTIPLY', grain, cr), math_('MULTIPLY', fat, 0.22)), math_('MULTIPLY', noi3.outputs[0], 0.08))
+    bp = N.new('ShaderNodeBump')
+    bp.inputs['Strength'].default_value = 0.36
+    bp.inputs['Distance'].default_value = 0.06
+    L.new(hgt, bp.inputs['Height'])
+    L.new(bp.outputs['Normal'], b.inputs['Normal'])
     setin(b, 'Subsurface Weight', 0.12)
     setin(b, 'Subsurface Radius', (0.3, 0.1, 0.06))
     setin(b, 'Subsurface Scale', 0.2)
-    setin(b, 'Coat Weight', 0.35)
-    setin(b, 'Coat Roughness', 0.2)
+    setin(b, 'Coat Weight', 0.12)
+    setin(b, 'Coat Roughness', 0.3)
     return m
 
 
@@ -170,36 +190,57 @@ M_BODY = body_mat()
 # ── 骨架：dir（轉身）→ lean（前傾 / 後仰）→ 各部位 ──
 E_DIR = empty('dir', None)
 E_LEAN = empty('lean', E_DIR, (0, 0, 0.06))
-BW, BD, BH = 0.50, 0.25, 0.74     # 身體半寬 / 半厚 / 半高
+BW, BD, BH = 0.50, 0.33, 0.74     # 身體半寬 / 半厚 / 半高
 BZ = 0.95
 
+# v2: rounded box built by hand (thicker; wavy left / right / top / bottom edges like a slice of pork; the front stays flat for the face)
 bm = bmesh.new()
-bmesh.ops.create_cube(bm, size=1.0)
-bmesh.ops.scale(bm, vec=(BW * 2, BD * 2, BH * 2), verts=bm.verts)
+bmesh.ops.create_cube(bm, size=2.0)
+bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=30, use_grid_fill=True)
+RB = 0.17
+for v in bm.verts:
+    p = Vector((v.co.x * BW, v.co.y * BD, v.co.z * BH))
+    q = Vector((max(-BW + RB, min(BW - RB, p.x)), max(-BD + RB, min(BD - RB, p.y)), max(-BH + RB, min(BH - RB, p.z))))
+    d = p - q
+    if d.length > 1e-9:
+        p = q + d.normalized() * RB
+    p.x *= 1 - 0.05 * (p.z / BH)
+    sgx, sgz = (1 if p.x > 0 else -1), (1 if p.z > 0 else -1)
+    p.x += sgx * (abs(p.x) / BW) ** 3 * 0.032 * math.sin(p.z * 7.5 + (0.8 if sgx > 0 else 2.6))
+    p.z += sgz * (abs(p.z) / BH) ** 4 * 0.026 * math.sin(p.x * 9.0 + (1.0 if sgz > 0 else 3.0))
+    v.co = p
 me = bpy.data.meshes.new('body')
 bm.to_mesh(me)
 bm.free()
 BODY = obj('body', me, E_LEAN, (0, 0, BZ), m=M_BODY)
-bv = BODY.modifiers.new('bev', 'BEVEL')
-bv.width = 0.15
-bv.segments = 10
-bv.limit_method = 'NONE'
-tp = BODY.modifiers.new('taper', 'SIMPLE_DEFORM')   # 上面窄一點點，比較不像磚塊
-tp.deform_method = 'TAPER'
-tp.deform_axis = 'Z'
-tp.factor = -0.10
 
 FY = -BD - 0.005   # 臉貼在正面（-Y）
+FACE = {'normal': [], 'hit': [], 'happy': []}
+RY = math.radians
 for sx in (-1, 1):
     ex = 0.20 * sx
-    ell('eye', E_LEAN, (ex, FY + 0.01, BZ + 0.09), (0.105, 0.04, 0.125), M_EYE)
-    ell('hi1', E_LEAN, (ex - 0.035, FY - 0.028, BZ + 0.14), (0.036, 0.014, 0.036), M_HI)
-    ell('hi2', E_LEAN, (ex + 0.04, FY - 0.028, BZ + 0.04), (0.018, 0.010, 0.018), M_HI)
+    FACE['normal'] += [
+        ell('eye', E_LEAN, (ex, FY + 0.01, BZ + 0.09), (0.112, 0.04, 0.132), M_EYE),
+        ell('hi1', E_LEAN, (ex - 0.035, FY - 0.028, BZ + 0.145), (0.038, 0.014, 0.038), M_HI),
+        ell('hi2', E_LEAN, (ex + 0.04, FY - 0.028, BZ + 0.04), (0.019, 0.010, 0.019), M_HI)]
+    # hit: > <  (tips point at the nose)
+    FACE['hit'] += [
+        ell('hitA', E_LEAN, (ex, FY, BZ + 0.09 + 0.048), (0.105, 0.022, 0.030), M_EYE, rot=(0, RY(-29 * sx), 0)),
+        ell('hitB', E_LEAN, (ex, FY, BZ + 0.09 - 0.048), (0.105, 0.022, 0.030), M_EYE, rot=(0, RY(29 * sx), 0))]
+    # happy: ^ ^
+    FACE['happy'] += [
+        ell('hapA', E_LEAN, (ex - 0.048, FY, BZ + 0.10), (0.082, 0.022, 0.030), M_EYE, rot=(0, RY(-40), 0)),
+        ell('hapB', E_LEAN, (ex + 0.048, FY, BZ + 0.10), (0.082, 0.022, 0.030), M_EYE, rot=(0, RY(40), 0))]
     ell('blush', E_LEAN, (0.34 * sx, FY + 0.012, BZ - 0.06), (0.075, 0.016, 0.045), M_BLUSH)
     ell('leg', E_LEAN, (0.21 * sx, 0, 0.18), (0.085, 0.085, 0.15), M_LEG)
     ell('foot', E_LEAN, (0.21 * sx, -0.045, 0.03), (0.12, 0.16, 0.075), M_LEG)
-ell('mouth', E_LEAN, (0, FY + 0.012, BZ - 0.05), (0.115, 0.03, 0.125), M_MOUTH, half=True)
-ell('tongue', E_LEAN, (0, FY - 0.004, BZ - 0.135), (0.065, 0.016, 0.035), M_TONGUE)
+FACE['normal'] += [
+    ell('mouth', E_LEAN, (0, FY + 0.012, BZ - 0.05), (0.115, 0.03, 0.125), M_MOUTH, half=True),
+    ell('tongue', E_LEAN, (0, FY - 0.004, BZ - 0.135), (0.065, 0.016, 0.035), M_TONGUE)]
+FACE['hit'] += [ell('mouthO', E_LEAN, (0, FY + 0.012, BZ - 0.13), (0.085, 0.03, 0.105), M_MOUTH),
+                ell('tongueO', E_LEAN, (0, FY - 0.006, BZ - 0.185), (0.05, 0.014, 0.035), M_TONGUE)]
+FACE['happy'] += [ell('mouthH', E_LEAN, (0, FY + 0.012, BZ - 0.03), (0.165, 0.03, 0.175), M_MOUTH, half=True),
+                  ell('tongueH', E_LEAN, (0, FY - 0.004, BZ - 0.15), (0.09, 0.016, 0.045), M_TONGUE)]
 
 SH = {}
 for sx in (-1, 1):
@@ -210,10 +251,13 @@ for sx in (-1, 1):
     SH[sx] = s
 
 
-def pose(d8=0, lean=0, up=40, fwd=0, sq=1.0, tilt=0, yaw=None):
+def pose(d8=0, lean=0, up=40, fwd=0, sq=1.0, tilt=0, yaw=None, face='normal'):
     """d8：面向（0 = 面對鏡頭，每格 45°）；lean：前傾角度；up：手舉高；fwd：手往前伸；sq：拉長 / 壓扁"""
     E_DIR.rotation_euler = (0, 0, math.radians(d8 * 45 if yaw is None else yaw))
     E_LEAN.rotation_euler = (math.radians(lean), math.radians(tilt), 0)
+    for k, objs in FACE.items():
+        for o in objs:
+            o.hide_render = (k != face)
     E_LEAN.scale = (1 / math.sqrt(sq), 1 / math.sqrt(sq), sq)
     for sx in (-1, 1):
         SH[sx].rotation_euler = (0, math.radians(-up * sx), math.radians(-fwd * sx))
@@ -276,8 +320,8 @@ SHOTS = [('d%d' % k, dict(d8=k)) for k in range(8)]
 SHOTS += [
     ('push', dict(d8=7, lean=20, up=8, fwd=78, sq=0.97)),
     ('push_side', dict(d8=6, lean=22, up=8, fwd=78, sq=0.97)),
-    ('hit', dict(d8=1, lean=-24, up=72, sq=1.04, tilt=6)),
-    ('cheer', dict(d8=0, up=74, sq=1.07)),
+    ('hit', dict(d8=1, lean=-24, up=72, sq=1.04, tilt=6, face='hit')),
+    ('cheer', dict(d8=0, up=74, sq=1.07, face='happy')),
     ('squash', dict(d8=0, up=10, sq=0.80)),
 ]
 # game frames: push pose in 8 directions (the game already leans the sprite while dashing -> small lean here)
@@ -285,6 +329,8 @@ SHOTS += [
 GYAW = [0, 32, 60, 128, 180, 232, 300, 328]
 SHOTS += [('g%d' % k, dict(yaw=GYAW[k])) for k in range(8)]
 SHOTS += [('p%d' % k, dict(yaw=GYAW[k], lean=8, up=8, fwd=78, sq=1.0)) for k in range(8)]
+SHOTS += [('h%d' % k, dict(yaw=GYAW[k], lean=-12, up=48, fwd=28, sq=1.03, face='hit')) for k in range(8)]      # knocked / falling / almost cooked
+SHOTS += [('c%d' % k, dict(yaw=GYAW[k], up=58, fwd=12, sq=1.05, face='happy')) for k in range(8)]               # just landed a hit
 t0 = time.time()
 n = 0
 for name, kw in SHOTS:
