@@ -1369,6 +1369,22 @@ function bbqDropAir(t){ return Math.max(0,(t||0)-BBQ_DROP.hold); }   // 還要�
 function bbqDropHid(t){ return (t||0)>BBQ_DROP.fall+BBQ_DROP.hold; } // 還在等光柱（人還沒出現）
 function bbqDropHold(t){ return (t>0&&t<=BBQ_DROP.hold)?t/BBQ_DROP.hold:0; } // 落地後站穩：還剩幾成（0 = 不是在站穩）
 function bbqDropLift(t,y){ const a=bbqDropAir(t); if(!(a>0)) return 0; const u=1-Math.min(1,a/BBQ_DROP.fall); return (y+110)*(1-u*u); } // _dropT = t → 離地幾 px（從畫面上方外面開始、越掉越快）
+// ?c3d=1：3D 試看 —— 五花肉換成 Blender 算好的圖（8 個方向 + 衝撞姿勢）。沒加參數 → 不載入 assets/3d/pork3d.js、window.BBQ_C3D 不存在 → 完全沒作用
+try{ if(new URLSearchParams(location.search).get('c3d')==='1'){ const _c3s=document.createElement('script'); _c3s.src='assets/3d/pork3d.js'; document.head.appendChild(_c3s); } }catch(e){}
+// 回傳 true = 這一幀用 3D 圖（呼叫的人就不要左右翻面）。只改畫面：不抽 Math.random、不碰遊戲狀態
+function bbqC3dPick(scene,sp,st,vx,vy,dash,knock){
+  const C=window.BBQ_C3D&&window.BBQ_C3D.pork, tm=scene.textures; if(!C||!sp.texture) return false;
+  const k0=sp.texture.key; if(k0!=='char_pork'&&k0.indexOf('c3d_pork_')!==0) return false;
+  if(!tm._c3dAdd){ tm._c3dAdd=1; for(const k in C) if(!tm.exists('c3d_pork_'+k)) tm.addBase64('c3d_pork_'+k,C[k]); }
+  if(st.c3d===undefined) st.c3d=0; // 0 = 面對鏡頭，每格 45°（1 = 右下、2 = 右、4 = 背面…）
+  let a=null;
+  if(dash) a=Math.atan2(dash.dx,dash.dy); else if(!knock&&Math.hypot(vx,vy)>45) a=Math.atan2(vx,vy);
+  if(a!==null){ let df=a-st.c3d*Math.PI/4; df=Math.atan2(Math.sin(df),Math.cos(df)); if(Math.abs(df)>0.52) st.c3d=((Math.round(a/(Math.PI/4))%8)+8)%8; } // 差超過 30° 才換（斜走不會兩張圖來回閃）
+  const key='c3d_pork_'+(dash?'p':'d')+st.c3d;
+  if(!tm.exists(key)) return false;
+  if(k0!==key) sp.setTexture(key);
+  return true;
+}
 // 固定亂數種子（模擬 / 測試用；沒呼叫就完全不影響）：bbqSeed(123) 之後 Math.random 是可以重現的序列，bbqSeed(null) 還原。?seed=123 也行
 const _bbqRand0=Math.random;
 function bbqSeed(n){
@@ -5908,8 +5924,9 @@ class GameScene extends Phaser.Scene {
     if(heat>85){ jx=Math.sin(now*0.061+st.seed)*1.1+Math.sin(now*0.097+st.seed*2)*0.6; ang+=Math.sin(now*0.045+st.seed)*5; }
     else if(heat>60){ ang+=Math.sin(now*0.02+st.seed)*2.5; }
     const ar=ang*Math.PI/180;
-    sp.setFlipX(st.faceDisp<0);
-    sp.setScale(base*st.sx*this._animTurn(st), base*st.sy);
+    const c3=window.BBQ_C3D?bbqC3dPick(this,sp,st,vx,vy,dash,knock):false; // ?c3d=1 試看（平常 window.BBQ_C3D 不存在）
+    sp.setFlipX(c3?false:st.faceDisp<0);
+    sp.setScale(base*st.sx*(c3?1:this._animTurn(st)), base*st.sy);
     sp.setAngle(ang+spin);
     // 腳底當支點：身體中心 = 腳底 + 轉過角度的半身高（pf=0 時繞中心，騰空翻滾用）
     sp.setPosition(x+jx+pf*L*st.sy*Math.sin(ar), y-st.hop-lift+pf*L*(1-st.sy*Math.cos(ar)));
