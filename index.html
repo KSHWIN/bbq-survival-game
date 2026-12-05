@@ -3020,7 +3020,7 @@ class GameScene extends Phaser.Scene {
     if(this.fx&&this.fx.ultOrb){ this.ultCharge=this.fx.ultStart?3:0; this.ultOrbTimer=3; } // 能量球模式：大絕從 0 開始
     this._ultFreeze=0;
     this._eAlive=null; this._feed=[]; this._feedTxt=null; this._lastHeatSrc=null;
-    this.lives=BBQ_T.lives; this._pOut=false; this._revived=false; this._finishing=false; this.bombs=[]; this._ghostCD=0; this._gp=null; this._stillT=0;
+    this.lives=BBQ_T.lives; this._pOut=false; this._revived=false; this._finishing=false; this.bombs=[]; this._ghostCD=0; this._gp=null; this._stillT=0; this._dropT=0; this._dropPos=null;
     this._foilLayer=null; this._foilTx=null; this._foilMax=null; this._foilWas=0; this._foilHitT=0; this._nfx=null;
     this._lfTxt=null; this._lfLayer=null; this._bombLayer=null; this._pBombBy=null; this._pBombT=0;
     this.time.delayedCall(0,()=>this._refreshScoreTxt());
@@ -3470,8 +3470,16 @@ class GameScene extends Phaser.Scene {
 
 
   // 圍剿目標：每 2.5 秒重選「目前分數最高的人」（同分選比較熟的），大家一起打他
+  // 隊伍制的 AI（不含遠端真人）：只把對手隊的人當目標
+  _tmAi(e){ return this.gameMode==='team'&&!!e&&!e.remote&&(e.team==='blue'||e.team==='red'); }
   _packTarget(allLive,self){
     const now=this.time.now;
+    if(this._tmAi(self)){ // 隊伍制：每隊各自鎖「對手隊分數最高的人」（allLive 這時只有對手）
+      const K=this._packTm||(this._packTm={}), k=K[self.team]||(K[self.team]={t:0,ref:null}), id=t=>t.isPlayer?'player':t.ref, sc=t=>t.isPlayer?(this.score||0):(t.ref.score||0);
+      const L=allLive.filter(t=>!t.none);
+      if(now>k.t||!L.some(t=>id(t)===k.ref)){ k.t=now+2500; const c=L.slice().sort((a,b)=>(sc(b)-sc(a))||((b.heat||0)-(a.heat||0))); k.ref=c.length?id(c[0]):null; }
+      return L.find(t=>id(t)===k.ref)||null;
+    }
     if(now>(this._packT||0)){
       this._packT=now+2500;
       const cands=[{key:'player',score:this.score||0,heat:this.heat,alive:this.alive&&!this._pOut},...this.enemies.filter(o=>o.alive&&o.tactic!=='pack').map(o=>({key:o,score:o.score||0,heat:o.heat||0,alive:true}))].filter(c=>c.alive);
@@ -3495,7 +3503,8 @@ class GameScene extends Phaser.Scene {
       if(gap<M2){ const f=K2*(1-Math.max(0,gap)/M2)+(gap<0?K2:0); e.vx+=dx/d*f; e.vy+=dy/d*f; } } }
     // ② 不背對邊緣：玩家靠近時，移到「玩家和中心之間」，讓玩家推的方向是往內
     const px=this.p.x, py=this.p.y, dP=Math.hypot(e.x-px,e.y-py)||1;
-    if(this.alive&&dP<230&&diff>0){
+    const _tmA=this._tmAi(e), _ally=_tmA&&e.team===this.playerTeam; // 隊伍制：玩家是隊友就不用防他
+    if(this.alive&&dP<230&&diff>0&&!_ally){
       const ax=(e.x-px)/dP, ay=(e.y-py)/dP;             // 被推的方向
       const fx=e.x+ax*140, fy=e.y+ay*140;                // 被推 140px 後的位置
       if(!inGrill(fx,fy)||Math.min(fx-G.x,G.x+G.w-fx,fy-G.y,G.y+G.h-fy)<pad+40){
@@ -3509,7 +3518,7 @@ class GameScene extends Phaser.Scene {
     }
     // ③ 閃衝刺：玩家朝自己衝過來時，往中心那一側閃開（每次衝刺只判斷一次）
     const ds=this.dashState;
-    if(ds&&ds.active&&e._dodgeId!==ds){
+    if(ds&&ds.active&&e._dodgeId!==ds&&!_ally){
       const rx=e.x-px, ry=e.y-py, along=rx*ds.dx+ry*ds.dy, perp=Math.abs(rx*ds.dy-ry*ds.dx);
       if(along>0&&along<230&&perp<50){
         e._dodgeId=ds;
@@ -3533,7 +3542,7 @@ class GameScene extends Phaser.Scene {
       (this.evtQueue||[]).forEach(ev=>{ if(ev.type==='skewer'&&ev.state==='warn') flee(ev.x,ev.targetY,60,HK); });
     }
     // ⑥ 保守型：跟其他人保持距離、待在中圈
-    if(e.tactic==='camper'&&!e._opp){
+    if(e.tactic==='camper'&&!e._opp&&!_tmA){ // 隊伍制：保守型也要去找對手，不躲人
       let nx=0,ny=0; const others=[{x:this.p.x,y:this.p.y,ok:this.alive},...this.enemies.filter(o=>o!==e&&o.alive).map(o=>({x:o.x,y:o.y,ok:true}))];
       others.forEach(o=>{ if(!o.ok) return; const d=Math.hypot(e.x-o.x,e.y-o.y)||1; if(d<150){ nx+=(e.x-o.x)/d*(1-d/150); ny+=(e.y-o.y)/d*(1-d/150); } });
       e.vx+=nx*0.22; e.vy+=ny*0.22;
@@ -4159,7 +4168,8 @@ class GameScene extends Phaser.Scene {
       const press=!!inp.push; inp.push=false;
       if(this._ghostChargeStep(e,!!inp.ah,press,e._gcd,dt)==='throw'){ this._throwBomb(e,e._gp,e._gCh); e._gcd=BBQ_GHOST.cd; e._gCh=0; }
     } else { // AI 鬼魂：挑最熟 / 最靠邊的人，沿外圈走到對面，蓄力到剛好的距離再丟
-      const tg=[...(this.alive&&!this._pOut&&!(this._ghostT>0)?[{x:this.p.x,y:this.p.y,h:this.heat}]:[]),...this.enemies.filter(o=>o.alive&&!(o._ghostT>0)).map(o=>({x:o.x,y:o.y,h:o.heat||0}))];
+      const _tm=this._tmAi(e); // 隊伍制：只瞄對手
+      const tg=[...(this.alive&&!this._pOut&&!(this._ghostT>0)&&!(_tm&&this.playerTeam===e.team)?[{x:this.p.x,y:this.p.y,h:this.heat}]:[]),...this.enemies.filter(o=>o.alive&&!(o._ghostT>0)&&!(_tm&&o.team===e.team)).map(o=>({x:o.x,y:o.y,h:o.heat||0}))];
       if(tg.length){
         const edge=t=>Math.min(t.x-G.x,G.x+G.w-t.x,t.y-G.y,G.y+G.h-t.y);
         const best=tg.reduce((a,b)=>(Math.min(edge(a),150)*0.6-a.h)<=(Math.min(edge(b),150)*0.6-b.h)?a:b);
@@ -4216,7 +4226,9 @@ class GameScene extends Phaser.Scene {
   _checkLivesEnd(){
     if(!(this.fx&&this.fx.respawn)||this._finishing) return;
     const n=(this._pOut?0:1)+this.enemies.filter(e=>!e.isGhost).length;
-    if(n<=1){ this._finishing=true; this._banner('🏁 只剩一個人了！','比分數決定名次');
+    let _one=false; // 隊伍制：場上只剩一隊（另一隊全是鬼魂）
+    if(n>1&&this.gameMode==='team'){ const T={}; if(!this._pOut) T[this.playerTeam]=1; this.enemies.forEach(e=>{ if(!e.isGhost) T[e.team]=1; }); const k=Object.keys(T); _one=k.length===1&&(k[0]==='blue'||k[0]==='red'); }
+    if(n<=1||_one){ this._finishing=true; this._banner(_one?'🏁 只剩一隊了！':'🏁 只剩一個人了！',_one?'比兩隊總分決定勝負':'比分數決定名次');
       this.time.delayedCall(1200,()=>{ if(this.alive) this.endGame(!this._pOut,true); }); }
   }
   _throwBomb(owner,gp,ch){
@@ -7610,11 +7622,13 @@ class GameScene extends Phaser.Scene {
           .map((en,j)=>({x:en.x,y:en.y,isPlayer:false,heat:en.heat,ref:en,idx:j}))
           .filter((_,j)=>j!==i&&this.enemies[j].alive&&!(this.enemies[j]._dropT>0)) // 正在掉回來 / 站穩中的人碰不到 → 不追
       ];
-      if(!allLive.length) allLive.push({x:G.x+G.w/2,y:G.y+G.h/2,isPlayer:true,heat:0,ref:null,idx:-1}); // 只剩自己：往中間走（玩家是鬼魂時不會被推）
+      const _tmAI=this._tmAi(e); // 隊伍制的 AI：只把對手隊的人當目標（以前完全不看隊伍 → 追著隊友打、推隊友還加分）。真人自己決定撞誰，這裡不管
+      if(_tmAI){ const _f=allLive.filter(t=>(t.isPlayer?this.playerTeam:t.ref.team)!==e.team); allLive.length=0; _f.forEach(t=>allLive.push(t)); }
+      if(!allLive.length) allLive.push({x:G.x+G.w/2,y:G.y+G.h/2,isPlayer:true,heat:0,ref:null,idx:-1,none:_tmAI}); // 只剩自己：往中間走（玩家是鬼魂時不會被推）。none = 隊伍制時對手都不在場上：這個假目標不能推、不能衝
       let tgt;
-      if(diff===0){
+      if(diff===0&&!_tmAI){
         tgt=allLive[0]; // 弱：只追玩家，不看其他 AI
-      } else if(diff===1){
+      } else if(diff<=1){ // 隊伍制的弱 AI：追最近的對手
         tgt=allLive.reduce((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)<=Math.hypot(b.x-e.x,b.y-e.y)?a:b);
       } else {
         // 強：優先選 heat 最高（最脆）且距離 200 內的目標
@@ -7641,10 +7655,11 @@ class GameScene extends Phaser.Scene {
       e.chargeTimer-=dt; e.pushTimer-=dt;
       // AI 醬油自動佈陣
       if(e.activeEffects&&e.activeEffects.sauceCharge>0){
-        const _sdist=Math.hypot(this.p.x-e.x,this.p.y-e.y);
+        const _sx=_tmAI?_near.x:this.p.x, _sy=_tmAI?_near.y:this.p.y, _sOk=_tmAI?!_near.none:!this._pOut; // 隊伍制：丟向最近的對手
+        const _sdist=Math.hypot(_sx-e.x,_sy-e.y);
         if(e.remote){ if(e.activeEffects.sauceCharge<=dt) this._rSauce(e); } // 加入的人：自己按 A 丟（_remoteControl）；一直沒丟，時間到才往面對的方向丟（以前像 AI 一樣自動丟向房主）
-        else if((_sdist<200&&_sdist>70&&!this._pOut)||e.activeEffects.sauceCharge<=dt){
-          if(_sdist<200&&!this._pOut) this._deploySaucePool(e.label,e.x,e.y,this.p.x,this.p.y); // AI 把醬油丟向你
+        else if((_sdist<200&&_sdist>70&&_sOk)||e.activeEffects.sauceCharge<=dt){
+          if(_sdist<200&&_sOk) this._deploySaucePool(e.label,e.x,e.y,_sx,_sy); // AI 把醬油丟向你（隊伍制：丟向對手）
           else this._deploySaucePool(e.label,e.x,e.y,e.x+(e.vx||1)*50,e.y+(e.vy||0)*50);
           e.activeEffects.sauceCharge=0;
         }
@@ -7698,10 +7713,10 @@ class GameScene extends Phaser.Scene {
       }
       // 衝刺：難度決定頻率，速度固定 4.5
       const _ac=BBQ_AI.cur, chargeCd=(_ac.cA+Math.random()*_ac.cB)*_ac.cd*({aggro:0.6,pack:0.9,camper:1.3}[tac]||1);
-      const _chRange=tac==='aggro'?230:tac==='pack'?150:tac==='camper'?(e._opp?180:0):_ac.rng;
+      const _chRange=tac==='aggro'?230:tac==='pack'?150:tac==='camper'?(e._opp?180:(_tmAI?_ac.rng:0)):_ac.rng; // 隊伍制：保守型沒便宜可撿時照一般打法去找對手
       if(!onIceTrail){
       const _nearEdge=Math.min(e.x-G.x,G.x+G.w-e.x,e.y-G.y,G.y+G.h-e.y)<(this.shrinkPad||0)+95||(_gCore>0&&Math.hypot(e.x-(G.x+G.w/2),e.y-(G.y+G.h/2))<_gCore+95);
-      if(e.chargeTimer<=0&&edist<_chRange&&!onOil&&!e._inHot&&!(diff>0&&_nearEdge)){ // 中/強：靠邊時不亂衝刺
+      if(e.chargeTimer<=0&&edist<_chRange&&!onOil&&!e._inHot&&!(diff>0&&_nearEdge)&&!tgt.none){ // 中/強：靠邊時不亂衝刺
         e.chargeTimer=chargeCd;
         e.charging=true; e.chargeTime=0.32;
         e.chDx=edx/edist; e.chDy=edy/edist;
@@ -7718,7 +7733,7 @@ class GameScene extends Phaser.Scene {
           gx=tgt.x+Math.cos(a)*78; gy=tgt.y+Math.sin(a)*78;
         }
         const gdx=gx-e.x, gdy=gy-e.y, gd=Math.hypot(gdx,gdy)||1;
-        const K=(tac==='aggro'?0.27:tac==='pack'?0.23:tac==='camper'?(e._opp?0.24:0.05):0.20)*_ac.mv;
+        const K=(tac==='aggro'?0.27:tac==='pack'?0.23:tac==='camper'?(e._opp?0.24:(_tmAI?0.20:0.05)):0.20)*_ac.mv;
         e.vx+=(gdx/gd)*K;
         e.vy+=(gdy/gd)*K;
       }
@@ -7748,7 +7763,7 @@ class GameScene extends Phaser.Scene {
         const _pl=allLive.filter(t=>!(t.isPlayer?this._ghostT>0:(t.ref&&t.ref._ghostT>0))); // 無敵的人不算（以前最近的人剛好無敵 → 旁邊的人也撞不到）
         const pTgt=_clm||(_pl.length?_pl:allLive).reduce((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)<=Math.hypot(b.x-e.x,b.y-e.y)?a:b);
         const pd=_clm?(Math.hypot(pTgt.x-e.x,pTgt.y-e.y)||1):Math.hypot(pTgt.x-e.x,pTgt.y-e.y);
-        if((_clm||pd<((e.activeEffects&&e.activeEffects.garlic>0)?54:(e.remote?BBQ_T.hitR:44)))&&!(pTgt.isPlayer&&this._ghostT>0)&&!(pTgt.ref&&pTgt.ref._ghostT>0)&&(!(e._ghostT>0)||e.remote)){ // 復活無敵中不被推；AI 無敵中不推，真人可以（撞到就結束無敵）
+        if((_clm||pd<((e.activeEffects&&e.activeEffects.garlic>0)?54:(e.remote?BBQ_T.hitR:44)))&&!pTgt.none&&!(pTgt.isPlayer&&this._ghostT>0)&&!(pTgt.ref&&pTgt.ref._ghostT>0)&&(!(e._ghostT>0)||e.remote)){ // 復活無敵中不被推；AI 無敵中不推，真人可以（撞到就結束無敵）
           e.pushTimer=pushCd+Math.random()*2*_ac.cd; if(e.remote) e._dashHit=1; if(e._ghostT>0) e._ghostT=0.01;
           const pnx=(pTgt.x-e.x)/pd, pny=(pTgt.y-e.y)/pd;
           const _eGarlicBst=(e.activeEffects&&e.activeEffects.garlic>0)?2.0:1.0;
@@ -9834,8 +9849,9 @@ class GameScene extends Phaser.Scene {
       L.push({x:e.x,y:e.y,w:-1,full:true});
       if(e.remote||(e.stunTimer||0)>0||e._ghostT>0) return; // 真人自己按 D
       e._ultThink=(e._ultThink||0)-dt; if(e._ultThink>0) return; e._ultThink=0.4;
-      const tg=[]; if(this.alive&&!this._pOut&&!(this._ghostT>0)) tg.push([this.p.x,this.p.y]);
-      this.enemies.forEach(o=>{ if(o!==e&&o.alive&&!o.isGhost&&!(o._ghostT>0)) tg.push([o.x,o.y]); });
+      const _tm=this._tmAi(e); // 隊伍制：附近有「對手」才放
+      const tg=[]; if(this.alive&&!this._pOut&&!(this._ghostT>0)&&!(_tm&&this.playerTeam===e.team)) tg.push([this.p.x,this.p.y]);
+      this.enemies.forEach(o=>{ if(o!==e&&o.alive&&!o.isGhost&&!(o._ghostT>0)&&!(_tm&&o.team===e.team)) tg.push([o.x,o.y]); });
       const near=tg.filter(([x,y])=>Math.hypot(x-e.x,y-e.y)<R*0.85).length;
       if(near>0&&Math.random()<bbqAiV([0.25,0.5,0.8],diff)) this._aiUltStart(e,0.9);
     });
@@ -9843,16 +9859,19 @@ class GameScene extends Phaser.Scene {
   }
   _aiUltStart(e,wind){
     e.ultCharge=0; e._ultWind=wind; e._ultWindMax=wind;
-    this._notice('⚠ '+e.label+' 要放大絕了！快閃開！','#ff6a9a'); this._playImpact(0.6);
+    if(this._tmAi(e)&&e.team===this.playerTeam) this._notice('⚡ 隊友 '+e.label+' 要放大絕了！（不會炸到自己人）','#8fe6a8');
+    else this._notice('⚠ '+e.label+' 要放大絕了！快閃開！','#ff6a9a');
+    this._playImpact(0.6);
   }
   _aiUltBoom(e){
     if(!e.alive) return;
     e._ultNoRefT=this.time.now+1500; // 遠端真人：這發大絕炸下去的擊落不回能量
     const R=170, now=this.time.now, kb=h=>(this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+(h||0)/100*BBQ_T.hkS):Math.min(1.5,1+(h||0)/100*0.8);
     let hitMe=false;
+    const _tm=this._tmAi(e); // 隊伍制的 AI：大絕不炸隊友（遠端真人按 D 的那發照舊）
     // 玩家
     const pd=Math.hypot(this.p.x-e.x,this.p.y-e.y);
-    if(pd<R&&this.alive&&!this._pOut&&!(this._ghostT>0)){
+    if(pd<R&&this.alive&&!this._pOut&&!(this._ghostT>0)&&!(_tm&&this.playerTeam===e.team)){
       if(this.activeEffects.foil>0||(this.abilityActive&&this.abilityActive.pushImmune)){ this.showPop('🛡 擋住 '+e.label+' 的大絕！'); if(this.activeEffects.foil>0) this._foilClang(this.p.x,this.p.y-10,null); }
       else {
         hitMe=true;
@@ -9866,7 +9885,7 @@ class GameScene extends Phaser.Scene {
     }
     // 其他 AI / 真人
     this.enemies.forEach((o,i)=>{
-      if(o===e||!o.alive||o.isGhost||o._ghostT>0) return;
+      if(o===e||!o.alive||o.isGhost||o._ghostT>0||(_tm&&o.team===e.team)) return;
       const d=Math.hypot(o.x-e.x,o.y-e.y); if(d>=R) return;
       const nx=(o.x-e.x)/(d||1), ny=(o.y-e.y)/(d||1), F=260*(1-0.45*d/R)*kb(o.heat);
       o.heat=Math.min(100,(o.heat||0)+10); o._lastHitBy=e.label; o._lastHitT=now;
@@ -9921,7 +9940,7 @@ class GameScene extends Phaser.Scene {
     this._floatTxt(this.p.x,this.p.y-this._ovTop()-30,'💨 撲空','#fff066');
     this._tip('whiff',this.p.x,this.p.y,'💨 撲空','衝刺沒撞到人：要多等一下才能再衝，而且 0.7 秒內被撞會飛更遠（黃圈）。看準了再衝！');
     const diff=this.aiDiff??1;
-    this.enemies.forEach(e=>{ if(e.alive&&!e.remote&&!e.isGhost&&Math.hypot(e.x-this.p.x,e.y-this.p.y)<220&&Math.random()<bbqAiV([0.3,0.6,0.85],diff)) e.chargeTimer=Math.min(e.chargeTimer||0,0.12); });
+    this.enemies.forEach(e=>{ if(e.alive&&!e.remote&&!e.isGhost&&!(this._tmAi(e)&&e.team===this.playerTeam)&&Math.hypot(e.x-this.p.x,e.y-this.p.y)<220&&Math.random()<bbqAiV([0.3,0.6,0.85],diff)) e.chargeTimer=Math.min(e.chargeTimer||0,0.12); });
   }
 
   // 玩家加熱一律走這裡：記下這條命每種來源加了多少（死掉時、HUD 都看得到）
