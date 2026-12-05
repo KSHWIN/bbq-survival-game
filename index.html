@@ -3448,6 +3448,7 @@ class GameScene extends Phaser.Scene {
   // 撞人傳熱：推的人 -15%、被撞的人 +15%（from/to 為 null 代表玩家）
   _xferHeat(from,to){
     if(!this.fx||!this.fx.heatXfer) return;
+    if(this._tmMate(from,to)) return; // 隊伍制：撞隊友不傳熱
     const A=BBQ_T.xfer; // 模擬結果：15% 太快把人烤熟，回合不到 20 秒就結束
     if(from===null){ const d=Math.min(A/2,this.heat); this.heat-=d; if(d>0.5) this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,'-'+Math.round(d)+'% 🧊','#8fe8ff'); }
     else from.heat=Math.max(0,(from.heat||0)-A/2);
@@ -3472,6 +3473,9 @@ class GameScene extends Phaser.Scene {
   // 圍剿目標：每 2.5 秒重選「目前分數最高的人」（同分選比較熟的），大家一起打他
   // 隊伍制的 AI（不含遠端真人）：只把對手隊的人當目標
   _tmAi(e){ return this.gameMode==='team'&&!!e&&!e.remote&&(e.team==='blue'||e.team==='red'); }
+  // 隊伍制：a、b 是不是隊友。null / 'P' / 'player' = 自己（房主玩家）、字串 = 名字、其他 = 敵人物件
+  _tmOf(x){ if(x===null||x===undefined||x==='P'||x==='player') return this.playerTeam; if(typeof x==='string'){ const e=this.enemies.find(q=>q.label===x); return e?e.team:null; } return x.team; }
+  _tmMate(a,b){ if(this.gameMode!=='team') return false; const ta=this._tmOf(a); return (ta==='blue'||ta==='red')&&ta===this._tmOf(b); }
   _packTarget(allLive,self){
     const now=this.time.now;
     if(this._tmAi(self)){ // 隊伍制：每隊各自鎖「對手隊分數最高的人」（allLive 這時只有對手）
@@ -4049,6 +4053,7 @@ class GameScene extends Phaser.Scene {
     if(who===undefined) return;
     const name=owner==='player'?'你':owner;
     if(pusher===owner) return; // 自己丟醬油又自己推：已經拿過擊落
+    if(this._tmMate(who,victimName==='你'?'P':victimName)) return; // 隊伍制：隊友的醬油不算分
     if(pusher){ this._addScore(who,1,null,null,false,0,true); this._pushFeed('🍶 '+name+' 的醬油助攻 +1（'+victimName+'）',owner==='player'?'#ffe066':'#e0a868');
       if(who===null) this._floatTxt(this.p.x,this.p.y-this._ovTop()-34,'🍶 助攻 +1','#e0a868'); }
     else { this._addScore(who,3,null,null,true,vh,false,victimName==='你'?'P':victimName); if(who===null&&this.stats) this.stats.kos++; this._pushFeed('🍶 '+name+' 的醬油擊落 '+victimName+' +'+(((vh||0)>=70?5:3)*this._ptMul()),owner==='player'?'#ffe066':'#e0a868'); }
@@ -4271,8 +4276,9 @@ class GameScene extends Phaser.Scene {
     if(own!=='P'&&this.alive&&!this._pOut&&!(this._ghostT>0)){
       const [nx,ny,d]=dirOf(this.p.x,this.p.y);
       if(d<R){ const f=120*(1-d/R*0.4)*(0.7+this.heat/100*0.9);
-        this._hAdd('被炭火彈炸到',15); this._lastHeatSrc='被'+ownLbl+'炸到'; this._ghostPts(own,0.5,'hit'); this._ghRev(own);
-        this._pBombBy=own; this._pBombT=now; this._pHitBy=null;
+        const _mt=this._tmMate(own,null);
+        if(!_mt){ this._hAdd('被炭火彈炸到',15); this._lastHeatSrc='被'+ownLbl+'炸到'; this._ghostPts(own,0.5,'hit'); this._ghRev(own); }
+        this._pBombBy=_mt?null:own; this._pBombT=now; this._pHitBy=null;
         this._hitFeel({x:this.p.x,y:this.p.y,dx:nx,dy:ny,power:1.2,anim:this.pAnim});
         this.tweens.add({targets:this.p,x:this.p.x+nx*f,y:this.p.y+ny*f,duration:240,ease:'Cubic.easeOut',
           onComplete:()=>{ if(!inGrill(this.p.x,this.p.y)&&!this._pOut&&this.alive){ this.subTxt.setText('被'+ownLbl+'炸飛！'); this.endGame(false); } }});
@@ -4282,7 +4288,8 @@ class GameScene extends Phaser.Scene {
       if(!e.alive||e===own||e._ghostT>0) return;
       const [nx,ny,d]=dirOf(e.x,e.y); if(d>=R) return;
       const f=120*(1-d/R*0.4)*(0.7+(e.heat||0)/100*0.9);
-      e.heat=Math.min(100,(e.heat||0)+15); e._lastHitBy=ownLbl; e._lastHitT=now; e._bombBy=own; e._bombT=now; this._ghostPts(own,0.5,'hit',e.x,e.y); this._ghRev(own);
+      if(this._tmMate(own,e)){ e._lastHitBy=ownLbl; e._lastHitT=now; e._bombBy=null; if(own==='P') this._floatTxt(e.x,e.y-46,'🤝 隊友（不算）','#c8d0d8'); }
+      else { e.heat=Math.min(100,(e.heat||0)+15); e._lastHitBy=ownLbl; e._lastHitT=now; e._bombBy=own; e._bombT=now; this._ghostPts(own,0.5,'hit',e.x,e.y); this._ghRev(own); }
       try{ this._charImpact(e.anim,nx,ny,1); }catch(err){}
       this.tweens.add({targets:e,x:e.x+nx*f,y:e.y+ny*f,duration:240,ease:'Cubic.easeOut',onComplete:()=>this.checkEnemyFall(e,i)});
     });
@@ -4462,6 +4469,7 @@ class GameScene extends Phaser.Scene {
   // who = null 代表玩家，否則是 AI 物件；ko = 是否為擊落
   _addScore(who,n,x,y,ko,vh,raw,vic){
     if(ko) this._koT=this.time.now;
+    if(vic!==undefined&&vic!==null&&this._tmMate(who,vic)) return 0; // 隊伍制：撞 / 擊落隊友沒有分數、沒有獎勵
     if(who===null&&this._pOut) return; if(who&&who.isGhost) return; // 鬼魂不能得分
     let _rev=false;
     if(ko&&vic&&this.fx&&this.fx.respawn){ // 復仇：擊落「上一個擊落你的人」+2；記下誰是誰的仇人、互相擊落幾次（結算列冤家）
@@ -4817,11 +4825,11 @@ class GameScene extends Phaser.Scene {
       this.tweens.add({targets:e,x:e.x+mx*dist,y:e.y+my*dist,duration:260,ease:'Cubic.easeOut',onComplete:()=>this.checkEnemyFall(e,i)}); };
     if(r>1.2){        // 贏：對方被撞飛得更遠
       knockEnemy(this.dashState.force*resist*charBst*1.3);
-      this._xferHeat(null,e); if(this.stats) this.stats.hits++; this._addScore(null,1,e.x,e.y);
+      this._xferHeat(null,e); if(this.stats) this.stats.hits++; if(!this._tmMate(null,e)) this._addScore(null,1,e.x,e.y);
       this._notice('⚔ 對撞勝利！推力 💪'+P.toFixed(1)+' 贏 '+Q.toFixed(1),'#ffd84a');
     } else if(r<0.83){ // 輸：自己被彈開
       knockPlayer(95*(Q/P)*hkP,e);
-      this._xferHeat(e,null); this._addScore(e,1); this._pHitBy=e; this._pHitT=this.time.now;
+      this._xferHeat(e,null); if(!this._tmMate(e,null)) this._addScore(e,1); this._pHitBy=e; this._pHitT=this.time.now;
       this._notice('⚔ 對撞輸了！對方推力 💪'+Q.toFixed(1)+' 比你大','#ff8a6a');
     } else {           // 平手：兩邊一起彈開，不傳熱
       knockPlayer(80*hkP,null); knockEnemy(80*((this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+(e.heat||0)/100*BBQ_T.hkS):1));
@@ -5220,6 +5228,7 @@ class GameScene extends Phaser.Scene {
     this._predHit={id:ben.id,t:performance.now()}; this._predN=(this._predN||0)+1; this._netHt=ben.id;
     this._hitFeel({x:(this.p.x+best.x)/2,y:(this.p.y+best.y)/2,dx:nx,dy:ny,power:hk,anim:best.anim,freeze:0,shake:false});
     this._addTrauma(Math.min(0.8,0.45+hk*0.2)); this._charBump(this.pAnim,nx,ny);
+    if(me.tm&&ben.tm===me.tm) this._floatTxt(best.x,best.y-46,'🤝 隊友（不加分）','#c8d0d8');
   }
   // 房主：加入的人說「我撞到 X 了」。他的畫面比房主慢一點（網路延遲），所以房主這邊可能還差一小段 → 距離在合理範圍內（hitR + 70）就算他撞到，不然他會覺得「明明撞到了卻沒反應」
   _rClaim(e,live){
@@ -6767,12 +6776,23 @@ class GameScene extends Phaser.Scene {
       const _byAI=e._lastHitBy&&e._lastHitBy!=='player'&&this.time.now-(e._lastHitT||0)<3000;
       if(_byAI){
         this.showPop(e.label+' 被 '+e._lastHitBy+' 推下去了！');
-        { const _k=this.enemies.find(x=>x.label===e._lastHitBy); if(_k){ this._addScore(_k,3,null,null,true,e.heat,false,e.label); e._koByT=this.time.now; } }
+        { const _k=this.enemies.find(x=>x.label===e._lastHitBy); if(_k){
+            if(this._tmMate(_k,e)) this._pushFeed('😅 '+_k.label+' 把隊友 '+e.label+' 撞下去了','#c8d0d8');
+            else this._addScore(_k,3,null,null,true,e.heat,false,e.label);
+            e._koByT=this.time.now; } }
         if(this._checkWinCondition()) this.time.delayedCall(600,()=>this.endGame(true));
         return;
       }
       if(natural&&!(e._lastHitBy==='player'&&this.time.now-(e._lastHitT||0)<3000)){ // 自己掉下去：沒有人得分
         this.showPop(e.label+' 掉下去了！');
+        if(this._checkWinCondition()) this.time.delayedCall(600,()=>this.endGame(true));
+        return;
+      }
+      if(this._tmMate(null,e)){ // 隊伍制：自己把隊友撞下去 → 他照樣掉、少一條命，但是沒有分數、不降溫、不回大絕
+        this.showPop('😅 把隊友 '+e.label+' 撞下去了！');
+        this._notice('😅 撞飛隊友：不加分、沒有獎勵','#c8d0d8');
+        this._pushFeed('😅 '+(this.netRole?(window.MP.myNickname||'房主'):'你')+' 把隊友 '+e.label+' 撞下去了','#c8d0d8');
+        e._koByT=this.time.now; e._lastHitBy='player';
         if(this._checkWinCondition()) this.time.delayedCall(600,()=>this.endGame(true));
         return;
       }
@@ -7279,7 +7299,8 @@ class GameScene extends Phaser.Scene {
           this._hitFeel({x:(this.p.x+e.x)/2,y:(this.p.y+e.y)/2,dx:mx,dy:my,power:charBst*resist,anim:e.anim});
           const _rep=(e._pHitT||0)>this.time.now-3000; e._pHitT=this.time.now; // 3 秒內連撞同一個人：不加分、不傳熱
           if(!_rep) this._xferHeat(null,e); e._lastHitBy='player'; e._lastHitT=this.time.now; if(this.stats) this.stats.hits++;
-          if(!_rep&&this._outHit(e.x,e.y,mx,my)) this._addScore(null,1,e.x,e.y);
+          if(this._tmMate(null,e)){ if(!_rep){ this._floatTxt(e.x,e.y-46,'🤝 隊友（不加分）','#c8d0d8'); this._tip('mate',e.x,e.y,'撞隊友沒有好處','撞得到、也會撞飛，但是不加分、不傳熱。小心別把自己人推下去！'); } }
+          else if(!_rep&&this._outHit(e.x,e.y,mx,my)) this._addScore(null,1,e.x,e.y);
           else if(!_rep) this._tip('inhit',e.x,e.y,'往中間撞不加分','把人往烤盤邊緣撞才 +0.5 分（中間有洞時往洞推也算）；往中間撞只是推開他。');
           this._charBump(this.pAnim,mx,my); // 攻擊方：撞到的回彈
           if(this.activeEffects.foil>0&&BBQ_T.foilPush<1)this.showPop('🛡 穿著盔甲，撞不遠');
@@ -7799,7 +7820,7 @@ class GameScene extends Phaser.Scene {
                 if(this.onFire(this.p.x,this.p.y)){ this._hAdd('被推進火裡',15); this._notice('🔥 被推進火裡！熟度 +15%','#ff6a3a'); this._addTrauma(0.4); }}}});
             this._hitFeel({x:(this.p.x+e.x)/2,y:(this.p.y+e.y)/2,dx:pnx,dy:pny,power:cBst*_juicyRes,anim:this.pAnim,att:e.remote?e.pid:0});
             this._xferHeat(e,null); if(this.stats) this.stats.pushed++;
-            if(!e.remote||this._outHit(this.p.x,this.p.y,pnx,pny)) this._addScore(e,1); this._pHitBy=e; this._pHitT=this.time.now;
+            if(!this._tmMate(e,null)&&(!e.remote||this._outHit(this.p.x,this.p.y,pnx,pny))) this._addScore(e,1); this._pHitBy=e; this._pHitT=this.time.now;
             this._charBump(e.anim,pnx,pny);
             if(this.activeEffects.juicy>0) this.showPop('💧 多汁彈開！');
             else if(cBst>1.8) this.showPop('🔥 脆了！被 '+e.label+' 推飛！');
@@ -7819,7 +7840,7 @@ class GameScene extends Phaser.Scene {
             // AI 互推：碰撞點也噴油
             this._spawnCollisionOil((e.x+eRef.x)/2,(e.y+eRef.y)/2);
             this._hitFeel({x:(e.x+eRef.x)/2,y:(e.y+eRef.y)/2,dx:pnx,dy:pny,power:e.remote?cBst:0.5,anim:eRef.anim,freeze:0,shake:false,att:e.remote?e.pid:0}); this._charBump(e.anim,pnx,pny); // 真人撞的：力道照實（以前一律當成 AI 互推的輕輕一下）
-            this._xferHeat(e,eRef); eRef._lastHitBy=e.label; eRef._lastHitT=this.time.now; if(!e.remote||this._outHit(eRef.x,eRef.y,pnx,pny)) this._addScore(e,1);
+            this._xferHeat(e,eRef); eRef._lastHitBy=e.label; eRef._lastHitT=this.time.now; if(!this._tmMate(e,eRef)&&(!e.remote||this._outHit(eRef.x,eRef.y,pnx,pny))) this._addScore(e,1);
             this.tweens.add({targets:eRef,
               x:eRef.x+pnx*pForce*cBst,y:eRef.y+pny*pForce*cBst,
               duration:240,ease:'Cubic.easeOut',
