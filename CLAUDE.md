@@ -63,7 +63,7 @@
 | `CHARS`、`BBQ_SKILL_CD` / `BBQ_SKILL_NAME` | 10 隻角色的速度 / 重量 / 易熟、S 冷卻 |
 | `BBQ_SK` | 技能數字（`mushTp` 190、`tofuR` 95、`tofuF` 90、`tofuEnd` 85、`baconR` 115、`baconF` 130、`baconH` 8、`sauryW` 46） |
 | `BBQ_GHOST` | 鬼魂（`cd` 3.5、`aiCd` 4.5、`need` 3、`r` 80） |
-| `BBQ_UL` | 大絕數字（培根捲 `bacon*` / `roll*`、彈跳香菇 `mush*`、辣椒噴火 `pep*`、大鍋鏟翻面 `beef*`、雞翅俯衝 `wing*`；23 項） |
+| `BBQ_UL` | 大絕數字（彈跳香菇 `mush*`、辣椒噴火 `pep*`、大鍋鏟翻面 `beef*`、雞翅轟炸機 `wing*`、培根彈弓 `sling*`、豆腐潑水 `tofuW*` / `tofuSpd`、五花肉油滴 `porkD0/1`；29 項） |
 | `BBQ_DROP` | 復活（`wait` 1.4、`fall` 0.85、`hold` 3） |
 | `BBQ_AI.lv[0–4]` → `BBQ_AI.cur` | AI 5 級（`tier` / `push` / `cd` / `rng` / `mv`…）；取值 `bbqAiV([簡單,一般,困難])` |
 | `BBQ_PR` | 練習場設定（不存檔） |
@@ -75,7 +75,7 @@
 - 三條命 / 鬼魂：`_respawnPlayer`、`_becomeGhostPlayer`、`_ghostPlayerTick`、`_ghostEnemyTick`、`_onEnemyOut`、`_checkLivesEnd`、`_throwBomb` / `_bombBoom`、`_ghRev`、`_dropStep` / `_dropLand` / `_dropGo`
 - 計分：`_addScore(who,n,x,y,ko,vh,raw,vic)`（who=null 是玩家；`vic` 是隊友 → 回 0）、`_xferHeat(from,to)`、`_ptMul`、`_crownTick`、`_finalScores`、`_teamRes`、`_awards`、`_showResult`、`endGame(win,final)`（三條命模式只有 `final=true` 才真的結束）
 - 衝撞：`doPush`、`_aimAssist`、`_dashWhiff`、`_hitFeel`、`checkEnemyFall(e,i,natural,force)`
-- 技能 / 大絕：`useAbility`、`_skillHit`、`_safeDest`、`fireUltimate` / `updateUltState` / `_clearUltState`、`_ulOk`、`_baconFling`、`_beefFlip`、`_wingSlam` / `_wingAir`、`_ultKnockMul`、`_aiUltTick` / `_aiUltBoom`；特寫 `doUltimate`、音效 `_ultSfx`、大絕擊落慢動作 `_ultKoFx` / `_koFxTick`（連線時不放慢）
+- 技能 / 大絕：`useAbility`、`_skillHit`、`_safeDest`、`fireUltimate` / `updateUltState` / `_clearUltState`、`_ulOk`、`_beefFlip`、`_wingBomb` / `_wingAir`、`_inWater` / `_tofuSplash`、`_ultKnockMul`、`_aiUltTick` / `_aiUltBoom`；特寫 `doUltimate`、音效 `_ultSfx`、大絕擊落慢動作 `_ultKoFx` / `_koFxTick`（連線時不放慢）
 - AI：`_aiBrain`、`_packTarget`、`bbqPickAi`
 - 畫面：`_animChar(sp,st,x,y,dt,o)`（所有角色動作，只改畫面）、`_outFx`（出局動畫）、`_selfMark`（自己在哪）、`_updateLivesFx`（頭上標記）、`drawGrill` / `bbqMakeGrillTex`
 - 連線：`_hostTick`（快照）、`_clientUpdate`、`_remoteControl`、`_remoteSkill`、`_rClaim`、`_predHitTry`、`_netFollow`、`_netItems`
@@ -136,4 +136,4 @@
 - `## 連線模式（房主當裁判）`：連線品質、斷線重連、遠端 S 技能、快照欄位、邀請連結 / 再來一局 / 戰績
 - `## 3D 試做`：五花肉 Blender 算圖、`?c3d=1`、試出來的優缺點
 - `## 美術素材`：角色動態 v2（`_animChar` 四種姿勢、立體感）
-- `## 大絕重做`：培根捲、彈跳香菇、辣椒噴火、大鍋鏟翻面、雞翅俯衝（第一階段）；第二階段：特寫、專屬音效、擊落慢動作、5 隻加料
+- `## 大絕重做`：培根捲、彈跳香菇、辣椒噴火、大鍋鏟翻面、雞翅俯衝（第一階段）；第二階段：特寫、專屬音效、擊落慢動作、5 隻加料；`## 大絕第三輪`：雞翅轟炸機、豆腐潑水滑滑、五花肉短跳油滴、培根彈弓
