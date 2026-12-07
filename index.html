@@ -1344,8 +1344,8 @@ const BBQ_GHOST={cd:3.5,aiCd:4.5,aiCdR:1.5,need:3,r:80}; window.BBQ_GHOST=BBQ_GH
 // S 技能：香菇往前瞬移的距離、豆腐啟動震波的半徑 / 力道
 const BBQ_SK={mushTp:190,tofuR:95,tofuF:90,tofuEnd:85,baconR:115,baconF:130,baconH:8,sauryW:46}; window.BBQ_SK=BBQ_SK;
 const BBQ_PLANE={s:2,ox:80/158}; // 雞翅轟炸機飛機圖：放大倍數、駕駛艙在圖上的 x 比例（只是畫面）
-// 大絕（D）的數字：彈跳香菇 mush*、辣椒傳染 pep*、牛小排掀桌 beef*、蝦子召喚海浪 shrimp*、雞翅轟炸機 wing*、培根彈弓 sling*、豆腐潑水 tofuW* / tofuSpd、五花肉油滴落點 porkD0–porkD1
-const BBQ_UL={mushN:5,mushD:130,mushT:8,mushF:230,mushR:34,pepT:6,pepR:50,pepHeat:9,pepImm:1.2,pepSpd:1.25,pepRun:1.3,beefWarn:0.6,beefT:2.0,beefTilt:170,beefRes:0.3,beefJD:200,beefJH:70,shrimpN:3,shrimpGap:1.25,shrimpWarn:0.75,shrimpV:560,shrimpW:70,shrimpF:250,wingT:4.0,wingV:230,wingTurn:3.4,wingBI:0.35,wingBR:72,wingBF:190,slingT:1.2,slingV:820,slingD:360,slingF:290,tofuWR:160,tofuWT:6,tofuWK:1.8,tofuSpd:1.35,tofuSR:300,tofuSA:0.7,tofuWD:150,porkD0:40,porkD1:110}; window.BBQ_UL=BBQ_UL;
+// 大絕（D）的數字：彈跳香菇 mush*、辣椒傳染 pep*、牛小排掀桌 beef*、蝦子召喚海浪 shrimp*、雞翅轟炸機 wing*、培根鞭子 whip*、豆腐潑水 tofuW* / tofuSpd、五花肉油滴落點 porkD0–porkD1
+const BBQ_UL={mushN:5,mushD:130,mushT:8,mushF:230,mushR:34,pepT:6,pepR:50,pepHeat:9,pepImm:1.2,pepSpd:1.25,pepRun:1.3,beefWarn:0.6,beefT:2.0,beefTilt:170,beefRes:0.3,beefJD:200,beefJH:70,shrimpN:3,shrimpGap:1.25,shrimpWarn:0.75,shrimpV:560,shrimpW:70,shrimpF:250,wingT:4.0,wingV:230,wingTurn:3.4,wingBI:0.35,wingBR:72,wingBF:190,whipT:5,whipCD:0.45,whipR:165,whipArc:2.1,whipSw:0.2,whipW:26,whipF:250,tofuWR:160,tofuWT:6,tofuWK:1.8,tofuSpd:1.35,tofuSR:300,tofuSA:0.7,tofuWD:150,porkD0:40,porkD1:110}; window.BBQ_UL=BBQ_UL;
 // AI 強度 5 級（aiLv 0–4；賽前設定那排按鈕）。這一局用的那一列複製到 BBQ_AI.cur（GameScene.init）
 //   tier = 舊的三段（0 簡單 / 1 一般 / 2 困難）：挑目標、搶道具、靠邊不亂衝這些「行為」看它（= this.aiDiff）
 //   i + f = bbqAiV([簡單,一般,困難]) 取哪裡（i 起點、f 往下一格靠多少）：躲危險 / 反應 / 放大絕的機率…
@@ -2570,7 +2570,7 @@ class SelectScene extends Phaser.Scene {
     const c=CHARS[isHov?hoverIdx:this.sel], lv=LEVELS[this.lvSel];
     const UN={pork:'油爆四濺',beef:'掀桌',mushroom:'彈跳香菇',
       corn:'爆米花連炸',wing:'雞翅轟炸機',shrimp:'召喚海浪',
-      tofu:'潑水滑滑',bacon:'培根彈弓',pepper:'辣椒傳染',saury:'魚骨連射'};
+      tofu:'潑水滑滑',bacon:'培根鞭子',pepper:'辣椒傳染',saury:'魚骨連射'};
     const UD={
       pork:'變超大、無敵 5 秒，推力 ×4，身邊一直噴出小油滴（踩到會打滑）',
       beef:'往前跳過去重重壓住烤盤一邊：那一邊沉下去，烤盤斜 2 秒，大家一路滑過去（自己站得穩）',
@@ -2579,7 +2579,7 @@ class SelectScene extends Phaser.Scene {
       wing:'變成小飛機飛 4 秒（碰不到），方向鍵轉彎，一路自動丟炸彈，炸到的人被炸飛',
       shrimp:'召喚 3 道海浪，沿著你面向的那條路一路衝過整個烤盤，路上的人全被沖走',
       tofu:'往前潑一大桶水：潑到的人濕透 6 秒，停不下來、被撞飛 1.8 倍；地上的水一樣滑，豆腐在水上跑更快、衝更遠；自己 6 秒不怕火',
-      bacon:'兩條培根拉成彈弓：方向鍵瞄準，按 A（或 1.2 秒到）把自己彈出去，沿路撞到的人全彈飛（拉越久越遠）',
+      bacon:'5 秒內 A 變成甩培根鞭子：往面前掃一大片（不用瞄準），打到的人往旁邊飛很遠；可以一邊走一邊甩',
       pepper:'全身冒火 6 秒、跑得更快：碰到你的人身上著火（一直變熱）；著火的人碰到別人，火就傳過去 → 大家急著閃開彼此',
       saury:'高速彈珠模式！在場內瘋狂亂彈，碰到即飛出！'
     };
@@ -2900,14 +2900,15 @@ class SelectScene extends Phaser.Scene {
         break;
       }
       case 'bacon':{
-        // 培根彈弓：拉開 → 把自己彈出去撞飛對手
-        const ph=t%2.2, aim=ph<1.1, k=aim?Math.min(1,ph/1.0):Math.min(1,(ph-1.1)/0.35);
-        const px=aim?cx-18-k*14:cx-32+k*62, py=cy+6, pX=cx-8;
-        [[5,0x5a2414],[3,0xc0604a],[1,0xf8e2cf]].forEach(w=>{ g.lineStyle(w[0],w[1],1); if(aim){ g.lineBetween(pX,py-14,px-6,py); g.lineBetween(px-6,py,pX,py+14); } else g.lineBetween(pX,py-14,pX,py+14); });
-        g.fillStyle(0x9a6232,1); g.fillCircle(pX,py-14,3); g.fillCircle(pX,py+14,3);
-        if(aim){ for(let s2=10;s2<10+k*34;s2+=8){ g.fillStyle(0xfff4dc,0.6); g.fillCircle(px+s2,py,1.5); } }
-        g.fillStyle(0xcc4400,0.9); g.fillCircle(Math.min(cx+30,px),py,7);
-        { const h=!aim&&k>0.77, u=h?(k-0.77)/0.23:0; g.fillStyle(0xffccaa,0.9); g.fillCircle(cx+26+u*14,cy-4-Math.sin(u*3.14)*8,5); }
+        // 培根鞭子：甩一鞭掃過前面 → 被掃到的人往旁邊飛
+        const ph=t%1.8, E=v=>v<0?0:v>1?1:v, bx=cx-22, by=cy+4, R=40;
+        const ang=(s2)=>{ const v=E((ph-0.35-0.12*s2)/0.22), e=v<0.5?4*v*v*v:1-Math.pow(-2*v+2,3)/2; return -1.05+2.1*e; };
+        const sw=ph>=0.35&&ph<0.85, P2=[];
+        for(let k2=0;k2<=8;k2++){ const s2=k2/8; if(sw){ const a=ang(s2); P2.push([bx+Math.cos(a)*R*s2,by-4+Math.sin(a)*R*s2]); } else { const a=Math.PI+0.5*Math.sin(t*3+s2*2)*s2; P2.push([bx+Math.cos(a)*22*s2,by-4+s2*s2*12]); } }
+        [[5,0x5a2414],[3,0xc0604a],[1,0xf8e2cf]].forEach(w=>{ g.lineStyle(w[0],w[1],1); for(let k2=0;k2<8;k2++) g.lineBetween(P2[k2][0],P2[k2][1],P2[k2+1][0],P2[k2+1][1]); });
+        g.fillStyle(0xcc4400,0.95); g.fillCircle(bx,by,7);
+        { const h=ph>=0.45, u=h?E((ph-0.45)/0.6):0; g.fillStyle(0xffccaa,0.9*(1-0.6*u)); g.fillCircle(bx+38-u*6,by-4+u*30,5);
+          if(h&&u<0.35){ g.lineStyle(2,0xfff4dc,1-u/0.35); for(let k2=0;k2<5;k2++){ const a=k2*1.257; g.lineBetween(bx+38+Math.cos(a)*7,by-4+Math.sin(a)*7,bx+38+Math.cos(a)*(10+u*20),by-4+Math.sin(a)*(10+u*20)); } } }
         break;
       }
       case 'pepper':{
@@ -7447,8 +7448,8 @@ class GameScene extends Phaser.Scene {
     this.pushCD=Math.max(0,this.pushCD-dt);
     const _pushNow=(this.keys.push.isDown||this._bufPush)&&!(this._dropT>0); this._bufPush=false;
     if(_pushNow&&!this.pushWas){
-      if(this.ultState&&this.ultState.type==='bacon'){ if(this.ultState.phase==='aim') this.ultState.go=true; } // 培根彈弓：按 A 把自己彈出去
-      else if(this.ultState&&(this.ultState.flying||this.ultState.noMove)){} // 開飛機 / 噴火 / 拉彈弓的時候不能衝刺
+      if(this.ultState&&this.ultState.type==='bacon'){ this._whipLash(); } // 培根鞭子：A 變成甩鞭子（不衝刺）
+      else if(this.ultState&&(this.ultState.flying||this.ultState.noMove)){} // 開飛機的時候不能衝刺
       else if(this.activeEffects.sauceCharge>0){ this._deploySaucePool('player',this.p.x,this.p.y); }
       else if(this._inHotSoy){ if(this.time.now-(this._stuckMsgT||0)>800){ this._stuckMsgT=this.time.now; this._notice('🍶 腳被醬油黏住了，不能衝刺！','#e0a868'); } }
       else if(this.pushCD<=0){ this.doPush(); }
@@ -7458,7 +7459,7 @@ class GameScene extends Phaser.Scene {
     const _skillNow=(this.keys.skill.isDown||this._bufSkill)&&!(this._dropT>0); this._bufSkill=false;
     if(_skillNow&&!this.abilityWas){
       if(this.ultState&&this.ultState.blinks>0) this.doUltBlink();
-      else if(this.ultState&&(this.ultState.type==='wing'||this.ultState.type==='bacon')){} // 開飛機 / 拉彈弓的時候不能放技能
+      else if(this.ultState&&this.ultState.type==='wing'){} // 開飛機的時候不能放技能
       else if(this.abilityCD<=0) this.useAbility();
     }
     this.abilityWas=this.keys.skill.isDown;
@@ -9092,7 +9093,7 @@ class GameScene extends Phaser.Scene {
       onComplete:()=>_vig.destroy()});
     const NAMES={pork:'油爆四濺',beef:'掀桌',mushroom:'彈跳香菇',
       corn:'爆米花連炸',wing:'雞翅轟炸機',shrimp:'召喚海浪',
-      tofu:'潑水滑滑',bacon:'培根彈弓',pepper:'辣椒傳染',saury:'魚骨連射'};
+      tofu:'潑水滑滑',bacon:'培根鞭子',pepper:'辣椒傳染',saury:'魚骨連射'};
     const ultName=NAMES[this.charData.key]||'大絕招';
     // 大絕特寫（格鬥遊戲式）：角色顏色的斜帶 + 角色圖滑進來 + 大字招式名。
     // 只是畫面；時間跟以前一樣（110 + 120 + 90 + 170 ms → 放招），_ultFreeze 也一樣 0.55
@@ -9265,10 +9266,9 @@ class GameScene extends Phaser.Scene {
         this.showPop('💦 潑水！被潑到的人濕透 '+BBQ_UL.tofuWT+' 秒：停不下來、撞他飛更遠；地上的水也很滑，你在水上跑更快！');
         break;}
       case 'bacon':{
-        // 培根彈弓：兩條培根拉成彈弓，方向鍵瞄準；按 A（或 slingT 秒到）把自己彈出去，沿路撞到的人全彈飛（拉越久越遠）
-        const _sdx=this.lastDir.x||(this.lastDir.y?0:1), _sdy=this.lastDir.y||0, _sdn=Math.hypot(_sdx,_sdy)||1;
-        this.ultState={type:'bacon',phase:'aim',timer:99,t:0,noMove:true,dx:_sdx/_sdn,dy:_sdy/_sdn,pull:0,hitSet:new Set(),gfx:this.add.graphics().setDepth(9.6),fx:this.add.graphics().setDepth(10.8)};
-        this.showPop('🥓 培根彈弓！'+bbqTK('方向鍵','搖桿')+'瞄準，按 A 把自己彈出去！');
+        // 培根鞭子：whipT 秒內 A 變成甩鞭子（_whipLash）：往面向的方向掃 whipArc 的扇形，打到的人往旁邊飛；可以照常走路
+        this.ultState={type:'bacon',timer:BBQ_UL.whipT,t:0,cd:0,lash:null,side:1,n:0,gfx:this.add.graphics().setDepth(9.6),fx:this.add.graphics().setDepth(10.8)};
+        this.showPop('🥓 培根鞭子！'+BBQ_UL.whipT+' 秒內按 A 甩鞭子，掃到的人往旁邊飛！');
         break;}
       case 'saury':{
         // 魚骨連射：彈珠模式，自動衝撞邊緣彈來彈去 5 秒，碰到人立刻飛出
@@ -9603,39 +9603,45 @@ class GameScene extends Phaser.Scene {
         us.rip=us.rip.filter(r=>{ r.t+=dt; if(r.t>0.7) return false; const u=r.t/0.7; g.lineStyle(2,0xeaf9ff,0.65*(1-u)*fade); g.strokeEllipse(r.x,r.y,12+u*40,5+u*15); return true; });
       }
     } else if(us.type==='bacon'){
-      // 培根彈弓：aim（方向鍵瞄準、越拉越遠）→ fly（把自己彈出去，沿路撞到的人彈飛）→ end
-      us.t+=dt; const g=us.gfx, fg=us.fx; g.clear(); fg.clear();
-      if(us.phase==='aim'){
-        let mx=0,my=0;
-        if(GKEYS['ArrowLeft']||this.keys.left.isDown) mx-=1;
-        if(GKEYS['ArrowRight']||this.keys.right.isDown) mx+=1;
-        if(GKEYS['ArrowUp']||this.keys.up.isDown) my-=1;
-        if(GKEYS['ArrowDown']||this.keys.down.isDown) my+=1;
-        if(mx||my){ const mn=Math.hypot(mx,my); us.dx=mx/mn; us.dy=my/mn; }
-        us.pull=Math.min(1,us.t/0.6);
-        const D=BBQ_UL.slingD*(0.45+0.55*us.pull), dx=us.dx, dy=us.dy, nx=-dy, ny=dx, px=this.p.x, py=this.p.y;
-        let end=0; for(let s2=16;s2<=D;s2+=16){ if(!(this._skOk(px+dx*s2,py+dy*s2)&&inGrill(px+dx*s2,py+dy*s2,22))) break; end=s2; }
-        for(let s2=30;s2<=end;s2+=18){ fg.fillStyle(0xfff4dc,Math.max(0.2,0.45+0.35*Math.sin(us.t*10-s2*0.05))); fg.fillCircle(px+dx*s2,py+dy*s2,2.6); }
-        if(end>0){ fg.lineStyle(2,0xfff4dc,0.6); fg.strokeCircle(px+dx*end,py+dy*end,14); }
-        const off=34+us.pull*26, back=-14-us.pull*16;
-        const a1={x:px+dx*off+nx*30,y:py+dy*off+ny*30}, a2={x:px+dx*off-nx*30,y:py+dy*off-ny*30}, b={x:px+dx*back,y:py+dy*back+4};
-        [[11,0x5a2414],[7,0xc0604a],[2.2,0xf8e2cf]].forEach(w=>{ g.lineStyle(w[0],w[1],0.95); g.lineBetween(a1.x,a1.y,b.x,b.y); g.lineBetween(b.x,b.y,a2.x,a2.y); });
-        [a1,a2].forEach(q=>{ fg.fillStyle(0x3b2416,1); fg.fillCircle(q.x,q.y,7.5); fg.fillStyle(0x9a6232,1); fg.fillCircle(q.x,q.y,5.5); fg.fillStyle(0xc98a4b,1); fg.fillCircle(q.x-1.5,q.y-1.5,2); });
-        if((us.go&&us.t>=0.15)||us.t>=BBQ_UL.slingT){ us.phase='fly'; us.D=D; us.fd=0; us.pw=us.pull; this._ultSfx('twang'); this._floatTxt(px,py-50,'彈！','#ffd08a'); }
-      } else if(us.phase==='fly'){
-        const st=BBQ_UL.slingV*dt, nx=this.p.x+us.dx*st, ny=this.p.y+us.dy*st;
-        if(this._skOk(nx,ny)&&inGrill(nx,ny,22)){ this.p.x=nx; this.p.y=ny; us.fd+=st; } else us.fd=us.D; // 前面不是烤盤 / 有洞就停（不會把自己彈出去）
-        this.enemies.forEach((e,i)=>{
-          if(!this._ulOk(e)||us.hitSet.has(i)) return;
-          const d=Math.hypot(e.x-this.p.x,e.y-this.p.y); if(d>=44) return;
-          us.hitSet.add(i);
-          let hx=us.dx*0.75+(e.x-this.p.x)/(d||1)*0.5, hy=us.dy*0.75+(e.y-this.p.y)/(d||1)*0.5; const hn=Math.hypot(hx,hy)||1;
-          if(this._skillHit(e,i,hx/hn,hy/hn,BBQ_UL.slingF*(0.6+0.4*us.pw)*this._ultKnockMul(e),360)){ this._floatTxt(e.x,e.y-48,'彈飛！','#ffd08a'); this._ultSfx('thwack'); this._addTrauma(0.35,0.6); }
-        });
-        for(let j=0;j<5;j++){ const o=(j-2)*9, l=26+((j*7)%3)*10; fg.lineStyle(2,0xfff4dc,0.5); fg.lineBetween(this.p.x-us.dx*24-us.dy*o,this.p.y-us.dy*24+us.dx*o,this.p.x-us.dx*(24+l)-us.dy*o,this.p.y-us.dy*(24+l)+us.dx*o); }
-        this._baconDraw(fg,this.p.x,this.p.y,us.t*3,1.1);
-        if(us.fd>=us.D){ us.phase='end'; us.et=0; }
-      } else { us.et=(us.et||0)+dt; if(us.et>=0.12){ this._clearUltState(); return; } }
+      // 培根鞭子：A = 甩一鞭（_whipLash 開一個 lash）：鞭子從一邊掃到另一邊（尾巴慢半拍），這一格掃過的扇形裡的人被打飛；沒在甩的時候鞭子垂在身後晃
+      // 畫面全部用時間 / 座標算（不抽 Math.random）
+      us.t+=dt; us.cd=Math.max(0,us.cd-dt); const g=us.gfx, fg=us.fx; g.clear(); fg.clear();
+      const T=BBQ_UL.whipSw, LAG=0.4, R=BBQ_UL.whipR, px=this.p.x, py=this.p.y, hx=px, hy=py-10, N=12;
+      const ang=(L,s2,tt)=>{ let v=(tt-LAG*s2*T)/T; v=v<0?0:v>1?1:v; const e=v<0.5?4*v*v*v:1-Math.pow(-2*v+2,3)/2; return L.a0+L.side*BBQ_UL.whipArc*(e-0.5); };
+      const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+      const drawWhip=(gg,P2,al)=>{ [[11,0x5a2414],[7,0xc0604a],[2.2,0xf8e2cf]].forEach(w=>{ for(let k=0;k<N;k++){ gg.lineStyle(w[0]*(1-0.45*k/N),w[1],al); gg.lineBetween(P2[k][0],P2[k][1],P2[k+1][0],P2[k+1][1]); } }); gg.fillStyle(0x5a2414,al); gg.fillCircle(P2[N][0],P2[N][1],4); gg.fillStyle(0xc0604a,al); gg.fillCircle(P2[N][0],P2[N][1],2.6); };
+      const L=us.lash;
+      if(L){
+        const t0=L.t; L.t+=dt; const swEnd=T*(1+LAG);
+        if(t0<=swEnd){ // 這一格鞭子掃過的範圍裡的人 → 往鞭子掃的方向（加一點往外）飛
+          this.enemies.forEach((e,i)=>{
+            if(L.hit.has(i)||!this._ulOk(e)) return;
+            const ex=e.x-px, ey=e.y-py, d=Math.hypot(ex,ey); if(d>R+BBQ_UL.whipW||d<1) return;
+            const s2=Math.min(1,d/R), a1=ang(L,s2,t0), a2=ang(L,s2,L.t), f=Math.atan2(ey,ex), m=BBQ_UL.whipW/Math.max(d,30);
+            const span=wrap(a2-a1)*L.side, rel=wrap(f-a1)*L.side;
+            if(rel<-m||rel>span+m) return;
+            L.hit.add(i);
+            let nx=-Math.sin(f)*L.side*0.8+Math.cos(f)*0.6, ny=Math.cos(f)*L.side*0.8+Math.sin(f)*0.6; const nn=Math.hypot(nx,ny)||1;
+            if(this._skillHit(e,i,nx/nn,ny/nn,BBQ_UL.whipF*this._ultKnockMul(e),320)){ us.hits=(us.hits||0)+1; this._floatTxt(e.x,e.y-48,'啪！','#ffd08a'); this._ultSfx('thwack'); this._addTrauma(0.3,0.5); }
+          });
+        }
+        const ret=L.t>swEnd?Math.min(1,(L.t-swEnd)/0.16):0, P2=[];
+        for(let k=0;k<=N;k++){ const s2=k/N, a=ang(L,s2,L.t), r=R*s2*(1-0.6*ret); P2.push([hx+Math.cos(a)*r,hy+Math.sin(a)*r]); }
+        if(L.t<swEnd){ // 掃過去的殘影（淡淡的扇形邊）
+          const aS=L.a0-L.side*BBQ_UL.whipArc*0.5, aT=ang(L,1,L.t);
+          [[R*0.96,9,0.22],[R*0.7,6,0.14]].forEach(q=>{ fg.lineStyle(q[1],0xfff4dc,q[2]); fg.beginPath(); fg.arc(hx,hy,q[0],aS,aT,L.side<0); fg.strokePath(); });
+        }
+        drawWhip(fg,P2,1-0.5*ret);
+        if(!L.crack&&(L.t-LAG*T)/T>=0.85){ L.crack=true; L.ct=L.t; L.cx=P2[N][0]; L.cy=P2[N][1]; }
+        if(L.crack){ const k=(L.t-L.ct)/0.16; if(k<1){ fg.lineStyle(2.5,0xfff4dc,1-k); for(let j=0;j<6;j++){ const a=j*1.047+L.a0; fg.lineBetween(L.cx+Math.cos(a)*(4+k*8),L.cy+Math.sin(a)*(4+k*8),L.cx+Math.cos(a)*(9+k*18),L.cy+Math.sin(a)*(9+k*18)); } fg.fillStyle(0xffffff,0.9*(1-k)); fg.fillCircle(L.cx,L.cy,4*(1-k)+1); } }
+        if(L.t>=swEnd+0.16) us.lash=null;
+      }
+      if(!us.lash){ // 鞭子垂在身後晃；最後 1 秒閃一閃（快沒了）
+        const dx0=this.lastDir.x||(this.lastDir.y?0:1), dy0=this.lastDir.y||0, aB=Math.atan2(dy0,dx0)+Math.PI, P2=[];
+        for(let k=0;k<=N;k++){ const s2=k/N, a=aB+0.55*Math.sin(us.t*3.2+s2*2.2)*s2; P2.push([hx+Math.cos(a)*58*s2,hy+Math.sin(a)*58*s2*0.6+s2*s2*20]); }
+        drawWhip(g,P2,us.timer<1?0.55+0.45*Math.abs(Math.sin(us.t*12)):1);
+      }
+      if(us.timer<=0&&(!us.lash||us.timer<-0.6)){ this._clearUltState(); return; }
     } else if(us.type==='saury'){
       // 彈珠模式：自動高速移動，碰邊反彈，碰敵人立刻飛出
       const _smv=us.speed*dt;
@@ -9861,6 +9867,13 @@ class GameScene extends Phaser.Scene {
   _beefAir(){ const u=this.ultState; return !!(u&&u.type==='beef'&&u.phase==='jump'); } // 牛小排跳在空中       // 雞翅在天上
   _inWater(x,y){ const u=this.ultState; if(!u||u.type!=='tofu'||!u.pool) return false; const q=u.pool; return Math.hypot(x-q.x,y-q.y)<q.r*0.9*Math.max(0,Math.min(1,(u.t-0.25)/0.35)); }
   _isWet(e){ return !!e&&(((e._wetT||0)>this.time.now)||this._inWater(e.x,e.y)); } // 被豆腐潑到（濕透）或站在水上
+  _whipLash(){ // 培根鞭子：甩一鞭（冷卻 whipCD）：往面向的方向掃 whipArc 的扇形，每次換邊掃
+    const us=this.ultState; if(!us||us.type!=='bacon'||us.cd>0||us.timer<=0) return false;
+    const dx0=this.lastDir.x||(this.lastDir.y?0:1), dy0=this.lastDir.y||0;
+    us.side=-(us.side||1); us.cd=BBQ_UL.whipCD; us.n=(us.n||0)+1;
+    us.lash={t:0,a0:Math.atan2(dy0,dx0),side:us.side,hit:new Set(),crack:false};
+    this._ultSfx('whip'); return true;
+  }
   _baconDraw(g,x,y,t,s){ // 培根條捲在身上（肉 + 肥油條紋）
     for(let k=0;k<2;k++){
       const oy=(k?7:-7)*s+Math.sin(t*6+k*2)*1.5*s, w=46*s, h=(k?24:20)*s;
@@ -10142,6 +10155,7 @@ class GameScene extends Phaser.Scene {
       else if(k==='tofu'){ noise(0.55,0.26,'lowpass',2600,400,0,0.8); noise(0.35,0.1,'highpass',3000,6500,0.05,0.7); tone(320,120,0.25,0.1,'sine'); for(let i=0;i<6;i++) tone(900+rnd()*700,1900+rnd()*900,0.07,0.05,'sine',0.18+i*0.08); }
       else if(k==='shatter'){ noise(0.18,0.18,'highpass',3000,7000,0,0.8); tone(2637,2637,0.15,0.05,'triangle'); tone(3520,3520,0.12,0.04,'triangle',0.03); }
       else if(k==='bacon'){ tone(110,240,0.7,0.06,'sawtooth'); noise(0.7,0.07,'bandpass',500,1500,0,4); }
+      else if(k==='whip'){ noise(0.16,0.14,'bandpass',500,3200,0,2); noise(0.035,0.24,'highpass',2800,6000,0.13,1); tone(1900,900,0.05,0.05,'square',0.13); } // 培根鞭子：咻～啪！
       else if(k==='twang'){ tone(240,180,0.5,0.18,'triangle'); tone(480,330,0.3,0.07,'sawtooth'); noise(0.12,0.15,'bandpass',2500,800,0,2); }
       else if(k==='thwack'){ noise(0.08,0.25,'bandpass',1800,600,0,1.5); tone(160,70,0.18,0.2,'sine'); }
       else if(k==='pepper'){ noise(0.9,0.24,'bandpass',500,2200,0,0.8); noise(0.5,0.1,'highpass',2500,4500,0.1,0.7); tone(196,392,0.35,0.06,'triangle'); tone(294,587,0.35,0.05,'triangle',0.15); } // 呼～著火
@@ -10716,7 +10730,7 @@ const Lobby = {
 
   // Ult names & descriptions (mirrors SelectScene._updateDetail)
   _UN: {pork:'油爆四濺',beef:'掀桌',mushroom:'彈跳香菇',corn:'爆米花連炸',
-    wing:'雞翅轟炸機',shrimp:'召喚海浪',tofu:'潑水滑滑',bacon:'培根彈弓',
+    wing:'雞翅轟炸機',shrimp:'召喚海浪',tofu:'潑水滑滑',bacon:'培根鞭子',
     pepper:'辣椒傳染',saury:'魚骨連射'},
   _UD: {
     pork:'5 秒身邊一直噴油，踩到就打滑',
@@ -10726,7 +10740,7 @@ const Lobby = {
     wing:'變飛機飛來飛去，一路丟炸彈',
     shrimp:'召喚 3 道海浪往你面向的方向衝，大家忙著閃',
     tofu:'往前潑水：潑到的人濕透站不穩、撞他飛更遠',
-    bacon:'培根彈弓：瞄準後把自己彈出去撞人',
+    bacon:'5 秒內按 A 甩鞭子，掃到的人往旁邊飛很遠',
     pepper:'碰到的人著火，著火的人碰到別人火就傳過去',
     saury:'彈珠模式：滿場亂彈，碰到就飛'
   },
