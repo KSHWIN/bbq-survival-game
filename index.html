@@ -1343,6 +1343,7 @@ const BBQ_DROP={wait:1.4,fall:0.85,hold:3}; window.BBQ_DROP=BBQ_DROP;
 const BBQ_GHOST={cd:3.5,aiCd:4.5,aiCdR:1.5,need:3,r:80}; window.BBQ_GHOST=BBQ_GHOST;
 // S 技能：香菇往前瞬移的距離、豆腐啟動震波的半徑 / 力道
 const BBQ_SK={mushTp:190,tofuR:95,tofuF:90,tofuEnd:85,baconR:115,baconF:130,baconH:8,sauryW:46}; window.BBQ_SK=BBQ_SK;
+const BBQ_PLANE={s:2,ox:80/158}; // 雞翅轟炸機飛機圖：放大倍數、駕駛艙在圖上的 x 比例（只是畫面）
 // 大絕（D）的數字：彈跳香菇 mush*、辣椒傳染 pep*、牛小排掀桌 beef*、蝦子召喚海浪 shrimp*、雞翅轟炸機 wing*、培根彈弓 sling*、豆腐潑水 tofuW* / tofuSpd、五花肉油滴落點 porkD0–porkD1
 const BBQ_UL={mushN:5,mushD:130,mushT:8,mushF:230,mushR:34,pepT:6,pepR:50,pepHeat:9,pepImm:1.2,pepSpd:1.25,pepRun:1.3,beefWarn:0.6,beefT:2.0,beefTilt:170,beefRes:0.3,beefJD:200,beefJH:70,shrimpN:3,shrimpGap:1.25,shrimpWarn:0.75,shrimpV:560,shrimpW:70,shrimpF:250,wingT:4.0,wingV:230,wingTurn:3.4,wingBI:0.35,wingBR:72,wingBF:190,slingT:1.2,slingV:820,slingD:360,slingF:290,tofuWR:160,tofuWT:6,tofuWK:1.8,tofuSpd:1.35,tofuSR:300,tofuSA:0.7,tofuWD:150,porkD0:40,porkD1:110}; window.BBQ_UL=BBQ_UL;
 // AI 強度 5 級（aiLv 0–4；賽前設定那排按鈕）。這一局用的那一列複製到 BBQ_AI.cur（GameScene.init）
@@ -5938,14 +5939,14 @@ class GameScene extends Phaser.Scene {
     }
     st.hop+=(hopT-st.hop)*Math.min(1,dt*(dash||knock?30:24));
     // 彈簧（略欠阻尼 → 會晃一兩下，Q 彈感）；前傾也是彈簧（衝完會晃回來）
-    const lift=o.lift||0; if(lift>0){ tx=0.88; ty=1.15; } // 從上面掉下來：拉長一點
+    const lift=o.lift||0; if(lift>0&&!o.seat){ tx=0.88; ty=1.15; } // 從上面掉下來：拉長一點（坐飛機不拉）
     const K=520, C=15, sdt=Math.min(dt,0.033);
     st.vsx+=((tx-st.sx)*K-st.vsx*C)*sdt; st.sx+=st.vsx*sdt;
     st.vsy+=((ty-st.sy)*K-st.vsy*C)*sdt; st.sy+=st.vsy*sdt;
     st.vlean+=((leanT-st.lean)*300-st.vlean*17)*sdt; st.lean=Phaser.Math.Clamp(st.lean+st.vlean*sdt,-55,55);
     st.rock+=(rock-st.rock)*Math.min(1,dt*20);
     // 熟度：60% 以上微顫、85% 以上劇烈發抖
-    let jx=0, ang=st.lean+st.rock; if(lift>0) ang+=Math.sin(lift*0.02+st.seed)*13;
+    let jx=0, ang=st.lean+st.rock; if(lift>0&&!o.seat) ang+=Math.sin(lift*0.02+st.seed)*13;
     const heat=o.heat||0;
     if(heat>85){ jx=Math.sin(now*0.061+st.seed)*1.1+Math.sin(now*0.097+st.seed*2)*0.6; ang+=Math.sin(now*0.045+st.seed)*5; }
     else if(heat>60){ ang+=Math.sin(now*0.02+st.seed)*2.5; }
@@ -5957,7 +5958,7 @@ class GameScene extends Phaser.Scene {
     // 腳底當支點：身體中心 = 腳底 + 轉過角度的半身高（pf=0 時繞中心，騰空翻滾用）
     sp.setPosition(x+jx+pf*L*st.sy*Math.sin(ar), y-st.hop-lift+pf*L*(1-st.sy*Math.cos(ar)));
     // 依腳的 y 排前後：站在下面（靠近鏡頭）的人蓋住上面的人
-    const dz=lift>0?10.3:9.05+0.9*Phaser.Math.Clamp((gy-(G.y-30))/(G.h+90),0,1)+(o.top?0.004:0);
+    const dz=o.seat?10.5:lift>0?10.3:9.05+0.9*Phaser.Math.Clamp((gy-(G.y-30))/(G.h+90),0,1)+(o.top?0.004:0);
     if(Math.abs(sp.depth-dz)>0.002) sp.setDepth(dz);
     // 衝撞：前面一道「推」的氣浪 + 後面三條速度線（每幀重畫在 _poseLayer）
     if(dash){
@@ -7560,7 +7561,7 @@ class GameScene extends Phaser.Scene {
         faceX:ds?ds.dx:this.lastDir.x, moving:isMoving,
         dash:ds?{prog:ds.dist/(ds.maxDist||1),dx:ds.dx,dy:ds.dy}:null,
         sizeMul:((this.ultState&&this.ultState.type==='pork')?1.45:1)*(this.activeEffects.garlic>0?1.6:1), // 豬肉大絕 / 大蒜：變超大
-        lift:bbqDropLift(this._dropT,this.p.y)||((this._wingAir()||this._beefAir())?this.ultState.lift||0:0), hold:bbqDropHold(this._dropT), inv:(this._ghostT>0&&!(this._dropT>0)&&!this._wingAir()&&!this._beefAir())?Math.min(1,this._ghostT/BBQ_T.inv):0,
+        lift:bbqDropLift(this._dropT,this.p.y)||((this._wingAir()||this._beefAir())?this.ultState.lift||0:0), seat:this._wingAir(), hold:bbqDropHold(this._dropT), inv:(this._ghostT>0&&!(this._dropT>0)&&!this._wingAir()&&!this._beefAir())?Math.min(1,this._ghostT/BBQ_T.inv):0,
         shadow:this.shadowLayer, top:true});
     }
     this.updateHeatFx(this.playerSprite,this.heat,this.sweatTxt);
@@ -9248,6 +9249,9 @@ class GameScene extends Phaser.Scene {
         const _wdx=this.lastDir.x||(this.lastDir.y?0:1), _wdy=this.lastDir.y||0;
         this.ultState={type:'wing',phase:'up',t:0,ft:0,timer:99,flying:true,heatStop:true,g0:this._ghostT||0,lift:0,ang:Math.atan2(_wdy,_wdx),bt:0.3,bombs:[],trail:[],trailT:0,
           gfx:this.add.graphics().setDepth(10.3),spat:this.add.graphics().setDepth(3.6),fx:this.add.graphics().setDepth(10.8)};
+        { const pk=this._planeTex(); if(pk){ const us=this.ultState;
+          us.shd=this.add.image(this.p.x,this.p.y,pk).setDepth(3.6).setOrigin(BBQ_PLANE.ox,0.5).setTintFill(0x000000).setAlpha(0).setScale(0.2);
+          us.img=this.add.image(this.p.x,this.p.y,pk).setDepth(10.3).setOrigin(BBQ_PLANE.ox,0.5).setAlpha(0).setScale(0.2); } }
         this._ghostT=99;
         if(this.playerSprite) this.playerSprite.setDepth(10.5); // 坐在飛機上：畫在其他角色上面
         this.showPop('✈️ 雞翅轟炸機！'+bbqTK('方向鍵','搖桿')+'轉彎，一路自動丟炸彈！');
@@ -9474,21 +9478,30 @@ class GameScene extends Phaser.Scene {
         return true;
       });
       if(us.phase==='down'&&us.lift<=0&&!us.bombs.length){ this._clearUltState(); return; }
-      { // 飛機（俯視，跟著方向轉）+ 地上的影子 + 煙；角色坐在上面
-        const sh=Math.min(1,us.lift/LIFT), ca=Math.cos(us.ang), sa=Math.sin(us.ang), sc=(0.55+0.45*sh)*1.45;
-        const poly=(cx,cy,P2,k)=>P2.map(q=>({x:cx+(ca*q[0]-sa*q[1])*k,y:cy+(sa*q[0]+ca*q[1])*k}));
-        const FUS=[[32,0],[26,-8],[-8,-9],[-34,-4],[-34,4],[-8,9],[26,8]], WNG=[[10,-6],[5,-46],[-5,-46],[-8,-6],[-8,6],[-5,46],[5,46],[10,6]], TAIL=[[-26,-3],[-30,-17],[-36,-17],[-37,0],[-36,17],[-30,17],[-26,3]];
-        [WNG,TAIL,FUS].forEach(P2=>{ gg.fillStyle(0x000000,0.06+0.16*sh); gg.fillPoints(poly(this.p.x,this.p.y+8,P2,0.8*sc),true); });
-        us.trailT+=dt; if(us.trailT>0.05&&sh>0.3){ us.trailT=0; us.trail.push({x:this.p.x-ca*36*sc,y:this.p.y-us.lift+8-sa*36*sc,t:0}); }
-        us.trail=us.trail.filter(q=>{ q.t+=dt; if(q.t>0.6) return false; const u=q.t/0.6; g.fillStyle(0xf4efe6,0.4*(1-u)); g.fillCircle(q.x,q.y-u*6,4+u*8); return true; });
-        const cx=this.p.x, cy=this.p.y-us.lift+8, al=Math.min(1,0.3+sh);
-        const draw=(P2,fill)=>{ const q=poly(cx,cy,P2,sc); g.fillStyle(fill,al); g.fillPoints(q,true); g.lineStyle(2.5,0x5a3418,al); g.strokePoints(q,true); };
-        draw(WNG,0xf0b429); draw(TAIL,0xf0b429); draw(FUS,0xffd45a);
-        g.fillStyle(0x4fa3e0,al); g.fillPoints(poly(cx,cy,[[6,-37],[4,-46],[-5,-46],[-7,-37]],sc),true); g.fillPoints(poly(cx,cy,[[6,37],[4,46],[-5,46],[-7,37]],sc),true);
-        const nx=cx+ca*34*sc, ny=cy+sa*34*sc, L=16*sc*Math.abs(Math.cos(us.t*47)); // 螺旋槳
-        fg.lineStyle(6,0xffffff,0.16*al); fg.lineBetween(nx+sa*16*sc,ny-ca*16*sc,nx-sa*16*sc,ny+ca*16*sc);
-        fg.lineStyle(3,0x3b2a1a,0.9*al); fg.lineBetween(nx+sa*L,ny-ca*L,nx-sa*L,ny+ca*L);
-        fg.fillStyle(0x5a3418,al); fg.fillCircle(nx,ny,3);
+      { // 飛機：預先畫好的圖（俯視、跟著方向轉、轉彎時機身傾斜）+ 地上的影子 + 翼尖白煙 + 螺旋槳；角色坐在駕駛艙
+        const sh=Math.min(1,us.lift/LIFT), ca=Math.cos(us.ang), sa=Math.sin(us.ang), k=(0.55+0.45*sh)*1.05;
+        const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)), tr=dt>0?wrapA(us.ang-(us.pa==null?us.ang:us.pa))/dt:0; us.pa=us.ang;
+        us.bank=(us.bank||0)+(Phaser.Math.Clamp(tr/3.4,-1,1)-(us.bank||0))*Math.min(1,dt*7);
+        const sy=1-0.32*Math.abs(us.bank), cx=this.p.x, cy=this.p.y-us.lift+8, al=Math.min(1,0.3+sh);
+        const L2W=(lx,ly)=>({x:cx+(ca*lx-sa*ly*sy)*k, y:cy+(sa*lx+ca*ly*sy)*k});
+        if(us.img&&us.img.scene) us.img.setPosition(cx,cy).setRotation(us.ang).setScale(k/BBQ_PLANE.s,k/BBQ_PLANE.s*sy).setAlpha(al);
+        if(us.shd&&us.shd.scene) us.shd.setPosition(this.p.x,this.p.y+8).setRotation(us.ang).setScale(k*0.8/BBQ_PLANE.s,k*0.8/BBQ_PLANE.s*sy).setAlpha(0.05+0.17*sh);
+        // 翼尖白煙：兩條細細的線，留在空中慢慢淡掉
+        us.trailT+=dt; if(us.trailT>0.03&&sh>0.5){ us.trailT=0; const a=L2W(-8,-80), b=L2W(-8,80); us.trail.push({ax:a.x,ay:a.y,bx:b.x,by:b.y,t:0}); }
+        us.trail=us.trail.filter(q=>(q.t+=dt)<0.55);
+        for(let i=1;i<us.trail.length;i++){ const p0=us.trail[i-1], p1=us.trail[i], u=p1.t/0.55;
+          g.lineStyle(1+3*(1-u),0xffffff,0.45*(1-u)); g.lineBetween(p0.ax,p0.ay,p1.ax,p1.ay); g.lineBetween(p0.bx,p0.by,p1.bx,p1.by); }
+        // 螺旋槳：模糊的圓盤 + 轉動的兩片槳 + 槳尖黃色
+        const n=L2W(66,0), px=-sa*sy, py=ca*sy, R=24*k, Lb=R*Math.abs(Math.cos(us.t*47));
+        fg.lineStyle(9*k,0xffffff,0.2*al); fg.lineBetween(n.x+px*R,n.y+py*R,n.x-px*R,n.y-py*R);
+        fg.lineStyle(4*k,0x3b2a1a,0.95*al); fg.lineBetween(n.x+px*Lb,n.y+py*Lb,n.x-px*Lb,n.y-py*Lb);
+        fg.fillStyle(0xffd34a,al); fg.fillCircle(n.x+px*Lb,n.y+py*Lb,2.4*k); fg.fillCircle(n.x-px*Lb,n.y-py*Lb,2.4*k);
+        fg.fillStyle(0xd84a2b,al); fg.fillCircle(n.x,n.y,4*k); fg.fillStyle(0xffffff,0.7*al); fg.fillCircle(n.x-1.2*k,n.y-1.2*k,1.5*k);
+        // 駕駛艙前緣：蓋住角色的腳 → 看起來坐在裡面
+        const rw=16*k, rh=9*k, r0=cy-4, RP=[]; for(let i=0;i<=12;i++){ const a=Math.PI*i/12; RP.push({x:cx+Math.cos(a)*rw,y:r0+Math.sin(a)*rh}); }
+        fg.fillStyle(0xffd75e,al); fg.fillPoints(RP,true); fg.lineStyle(2.2,0x5a3418,al); fg.strokePoints(RP,false);
+        fg.lineStyle(2,0xfff4c0,0.8*al); fg.beginPath(); fg.moveTo(cx-rw*0.75,r0+rh*0.35); fg.lineTo(cx-rw*0.3,r0+rh*0.75); fg.strokePath();
+        fg.lineStyle(2,0xa8692a,al); fg.lineBetween(cx-rw,r0,cx+rw,r0);
       }
     } else if(us.type==='shrimp'){
       // 召喚海浪（畫面用時間 / 座標算，不抽亂數）
@@ -9742,6 +9755,8 @@ class GameScene extends Phaser.Scene {
     if(us.gfx&&us.gfx.scene) us.gfx.destroy();
     if(us.spat&&us.spat.scene) us.spat.destroy();
     if(us.fx&&us.fx.scene) us.fx.destroy();
+    if(us.img&&us.img.scene) us.img.destroy();
+    if(us.shd&&us.shd.scene) us.shd.destroy();
     if(us.type==='pepper') this.enemies.forEach(e=>{ e._pfire=false; e._pimm=0; }); // 辣椒傳染結束：全部滅火
     if(us.type==='beef'&&us.phase==='jump') this._ghostT=us.g0||0;
     if(us.type==='wing'){ this._ghostT=us.g0||0; if(this.playerSprite) this.playerSprite.setDepth(10); } // 落地：回到起飛前的無敵時間
@@ -9798,6 +9813,50 @@ class GameScene extends Phaser.Scene {
     const f=S*Math.min(1,al*1.5)*edge; e.vx+=ax/al*f; e.vy+=ay/al*f;
   }
   _ulOk(e){ return !!(e&&e.alive&&!e.isGhost&&!(e._ghostT>0)&&!(e._dropT>0)); } // 大絕打得到的人
+  _planeTex(){ // 雞翅轟炸機的飛機：俯視、機頭朝右；設計座標 1 單位 = BBQ_PLANE.s 像素，駕駛艙在 (0,0)
+    const key='bbqPlane'; if(this.textures.exists(key)) return key;
+    const S=BBQ_PLANE.s, X0=80, X1=78, Y=90, tex=this.textures.createCanvas(key,(X0+X1)*S,Y*2*S); if(!tex) return null;
+    const c=tex.getContext(), OL='#5a3418', RED='#d84a2b';
+    c.save(); c.scale(S,S); c.translate(X0,Y); c.lineJoin='round'; c.lineCap='round';
+    const lg=(x0,y0,x1,y1,st)=>{ const g=c.createLinearGradient(x0,y0,x1,y1); st.forEach(q=>g.addColorStop(q[0],q[1])); return g; };
+    const ink=(w,col)=>{ c.lineWidth=w; c.strokeStyle=col||OL; c.stroke(); };
+    // 尾翼（水平）
+    [-1,1].forEach(d=>{ c.beginPath(); c.moveTo(-44,4*d); c.lineTo(-52,27*d); c.quadraticCurveTo(-55,34*d,-62,31*d); c.lineTo(-64,4*d); c.closePath();
+      c.fillStyle=lg(-44,0,-64,0,[[0,'#ffe27a'],[1,'#d9932a']]); c.fill(); ink(2); });
+    // 主翼：前緣亮、後緣暗、翼尖圓；副翼線、前緣反光、圓標、翼尖燈
+    [-1,1].forEach(d=>{
+      c.beginPath(); c.moveTo(18,8*d); c.lineTo(7,70*d); c.quadraticCurveTo(2,83*d,-6,80*d); c.quadraticCurveTo(-13,78*d,-13,70*d); c.lineTo(-15,8*d); c.closePath();
+      c.fillStyle=lg(18,0,-15,0,[[0,'#ffe58a'],[0.45,'#f6be3a'],[1,'#cf8a26']]); c.fill(); ink(2.2);
+      c.beginPath(); c.moveTo(-7,40*d); c.lineTo(-9,68*d); c.moveTo(-7,40*d); c.lineTo(-14,40*d); c.moveTo(-9,68*d); c.lineTo(-13,68*d); ink(1.2,'rgba(90,52,24,0.5)');
+      c.beginPath(); c.moveTo(15,13*d); c.lineTo(8,62*d); ink(2,'rgba(255,255,255,0.55)');
+      c.beginPath(); c.arc(1,50*d,9,0,Math.PI*2); c.fillStyle=RED; c.fill(); ink(1.4);
+      c.beginPath(); c.arc(1,50*d,6,0,Math.PI*2); c.fillStyle='#fff6e0'; c.fill();
+      c.beginPath(); c.arc(1,50*d,3,0,Math.PI*2); c.fillStyle=RED; c.fill();
+      c.beginPath(); c.arc(-3,78*d,3.2,0,Math.PI*2); c.fillStyle=d<0?'#ff5a4a':'#5ad46a'; c.fill(); ink(1);
+    });
+    // 機身：水滴形，左右漸層 → 看起來是圓的
+    const body=()=>{ c.beginPath(); c.moveTo(60,0); c.bezierCurveTo(58,-14,32,-16,10,-15); c.bezierCurveTo(-20,-14,-50,-8,-68,-3); c.quadraticCurveTo(-71,0,-68,3);
+      c.bezierCurveTo(-50,8,-20,14,10,15); c.bezierCurveTo(32,16,58,14,60,0); c.closePath(); };
+    body(); c.fillStyle=lg(0,-16,0,16,[[0,'#d99030'],[0.28,'#ffdb6a'],[0.44,'#fff4c0'],[0.7,'#ffcf4c'],[1,'#b9761f']]); c.fill();
+    c.save(); body(); c.clip();
+    c.fillStyle=RED; c.fillRect(-42,-20,7,40); c.fillRect(42,-20,12,40);           // 尾巴紅環、機頭紅色引擎罩
+    c.fillStyle='rgba(255,255,255,0.35)'; c.fillRect(42,-20,12,5);
+    c.fillStyle='rgba(90,52,24,0.35)'; for(let x=-28;x<=34;x+=8){ [-9,9].forEach(y=>{ c.beginPath(); c.arc(x,y,0.9,0,7); c.fill(); }); } // 鉚釘
+    c.restore(); body(); ink(2.4);
+    c.beginPath(); c.moveTo(42,-14); c.quadraticCurveTo(45,0,42,14); ink(1.2,'rgba(90,52,24,0.6)');
+    // 排氣管
+    [-1,1].forEach(d=>{ c.beginPath(); c.rect(30,11.5*d-1.5,8,3); c.fillStyle='#4a3a32'; c.fill(); });
+    // 直尾翼（從上面看是一條）
+    c.beginPath(); c.moveTo(-44,0); c.lineTo(-68,0); ink(6,OL); c.beginPath(); c.moveTo(-45,0); c.lineTo(-67,0); ink(3.5,RED);
+    c.beginPath(); c.moveTo(-47,-0.8); c.lineTo(-65,-0.8); ink(1,'rgba(255,255,255,0.5)');
+    // 駕駛艙（角色坐這裡）+ 擋風玻璃
+    c.beginPath(); c.ellipse(0,0,15,10.5,0,0,Math.PI*2); c.fillStyle='#3a2414'; c.fill(); ink(2.4,'#a8692a');
+    c.beginPath(); c.moveTo(13,-10); c.quadraticCurveTo(27,0,13,10); c.quadraticCurveTo(18,0,13,-10); c.closePath();
+    c.fillStyle=lg(13,0,24,0,[[0,'#6fb6e6'],[1,'#d6f1ff']]); c.fill(); ink(1.5);
+    c.beginPath(); c.moveTo(17,-6); c.quadraticCurveTo(21,-2,21,1); ink(1.4,'rgba(255,255,255,0.85)');
+    c.restore(); tex.refresh();
+    return key;
+  }
   _wingAir(){ const u=this.ultState; return !!(u&&u.type==='wing'); }
   _beefAir(){ const u=this.ultState; return !!(u&&u.type==='beef'&&u.phase==='jump'); } // 牛小排跳在空中       // 雞翅在天上
   _inWater(x,y){ const u=this.ultState; if(!u||u.type!=='tofu'||!u.pool) return false; const q=u.pool; return Math.hypot(x-q.x,y-q.y)<q.r*0.9*Math.max(0,Math.min(1,(u.t-0.25)/0.35)); }
