@@ -1615,7 +1615,7 @@ class BootScene extends Phaser.Scene {
     const bgFg = this.add.rectangle(W/2-150,H/2+16,0,12,0xff6600).setOrigin(0,0.5);
     const keys = Object.keys(IMG);
     let done=0;
-    const onAdded=()=>{ done++; bgFg.width=(done/keys.length)*300; txt.setText('載入中 '+done+'/'+keys.length); if(done>=keys.length){ if(window.BBQ_PX) bbqPxTex(this); const _pg=window._PENDING_GAME_START; if(_pg){window._PENDING_GAME_START=null;this.scene.start(_pg.scene,_pg.data);}else{this.scene.start('Select');} } };
+    const onAdded=()=>{ done++; bgFg.width=(done/keys.length)*300; txt.setText('載入中 '+done+'/'+keys.length); if(done>=keys.length){ const _pg=window._PENDING_GAME_START; if(_pg){window._PENDING_GAME_START=null;this.scene.start(_pg.scene,_pg.data);}else{this.scene.start('Select');} } };
     keys.forEach(k=>{ if(this.textures.exists(k)){onAdded();return;} this.textures.once('addtexture-'+k,onAdded); this.textures.once('onerror-'+k,onAdded); this.textures.addBase64(k,IMG[k]); });
     // 載入完成後根據 pending 指令決定目標場景
   }
@@ -10653,86 +10653,6 @@ if(window.BBQ_TOUCH){ window.addEventListener('pagehide',bbqBootClear); document
 function bbqFitCam(scene){
   const z=window.BBQ_Z||1;
   scene.cameras.main.setZoom(z).centerOn(W/2,H/2);
-  if(window.BBQ_PX) bbqPxCam(scene);
-}
-// ── ?px=1 像素風試看 ─────────────────────────────────────
-// 主鏡頭加一個「每 2 個世界像素取一格 + 顏色減階」的濾鏡；文字另外用一個不加濾鏡的鏡頭畫（中文字才看得清楚）。
-// 角色 / 道具圖在載入時縮成格子、減色、加深色外框（bbqPxTex）。沒加 ?px=1 完全沒作用。
-window.BBQ_PX=(()=>{ try{ return new URLSearchParams(location.search).get('px')==='1'; }catch(e){ return false; } })();
-const BBQ_PXC=2; // 一格 = 幾個世界像素
-let BBQPxFX=null;
-function bbqPxCam(scene){
-  const r=scene.sys.game.renderer; if(!r||!r.gl||!r.pipelines) return; // 不是 WebGL（手機最保守畫質）→ 不做
-  if(!BBQPxFX){
-    BBQPxFX=class extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeline{
-      constructor(game){ super({game,name:'BBQPx',fragShader:[
-        'precision mediump float;','uniform sampler2D uMainSampler;','uniform vec2 uRes;','uniform float uPx;','varying vec2 outTexCoord;',
-        'void main(){',
-        '  vec2 p=(floor(outTexCoord*uRes/uPx)+0.5)*uPx/uRes;',
-        '  vec4 c=texture2D(uMainSampler,p);',
-        '  c.rgb=floor(c.rgb*12.0+0.5)/12.0;',
-        '  gl_FragColor=c;','}'].join('\n')}); }
-      onPreRender(){ this.set2f('uRes',this.renderer.width,this.renderer.height); this.set1f('uPx',Math.max(2,BBQ_PXC*(window.BBQ_Z||1))); }
-    };
-  }
-  if(!r.pipelines.postPipelineClasses.has('BBQPx')) r.pipelines.addPostPipeline('BBQPx',BBQPxFX);
-  const cm=scene.cameras, main=cm.main;
-  if(scene._pxUi&&cm.cameras.indexOf(scene._pxUi)>=0) return; // 同一次 create 已經裝過
-  main.setPostPipeline('BBQPx');
-  const ui=cm.add(main.x,main.y,main.width,main.height); scene._pxUi=ui;
-  const mb=main.id, ub=ui.id, mPre=main.preRender, uPre=ui.preRender;
-  main.preRender=function(){ // 這一幀要畫的東西分兩邊：文字 → 文字鏡頭；其他 → 像素鏡頭
-    const L=scene.children&&scene.children.list;
-    if(L) for(let i=0;i<L.length;i++){ const o=L[i]; o.cameraFilter=(o.type==='Text')?mb:ub; }
-    return mPre.apply(this,arguments);
-  };
-  ui.preRender=function(){ // 文字鏡頭完全跟著主鏡頭（捲動、縮放、旋轉、震動）
-    this.setZoom(main.zoomX,main.zoomY); this.setScroll(main.scrollX,main.scrollY); this.setRotation(main.rotation);
-    const ret=uPre.apply(this,arguments);
-    const sh=main.shakeEffect; if(sh&&sh.isRunning) this.matrix.translate(sh._offsetX||0,sh._offsetY||0);
-    return ret;
-  };
-}
-// 角色 / 主廚 / 道具圖 → 縮成格子（跟畫面上一格一樣大）、透明度只有有 / 沒有、減成 14 色、外面一圈深色框，再放大回原本尺寸（大小、比例都不變）
-function bbqPxTex(scene){
-  const tm=scene.textures; if(tm._bbqPx) return; tm._bbqPx=1;
-  Object.keys(IMG).forEach(k=>{
-    if(!/^(char_|chef$|item_)/.test(k)||!tm.exists(k)) return;
-    try{
-      const src=tm.get(k).getSourceImage(), w=src.width, h=src.height; if(!w||!h) return;
-      const disp=/^item_/.test(k)?36:(k==='chef'?80:300*0.23*(window.BBQ_SZ||1)); // 畫面上大約多寬（世界像素）
-      const gw=Math.max(8,Math.round(disp/BBQ_PXC)), gh=Math.max(8,Math.round(gw*h/w));
-      const sc=document.createElement('canvas'); sc.width=gw; sc.height=gh;
-      const sx=sc.getContext('2d'); sx.imageSmoothingEnabled=true; sx.imageSmoothingQuality='high'; sx.drawImage(src,0,0,gw,gh);
-      const id=sx.getImageData(0,0,gw,gh), d=id.data, N=gw*gh, op=new Uint8Array(N), px=[];
-      for(let i=0;i<N;i++){ if(d[i*4+3]>=110){ op[i]=1; px.push(i); } }
-      // 減色：依亮度排序取等距的點當初始顏色，k-means 8 次（不用亂數）
-      const K=Math.min(14,px.length); let C=[];
-      if(K>0){
-        const lum=i=>d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11, so=px.slice().sort((a,b)=>lum(a)-lum(b));
-        for(let j=0;j<K;j++){ const i=so[Math.floor((j+0.5)*so.length/K)]; C.push([d[i*4],d[i*4+1],d[i*4+2]]); }
-        const asg=new Int16Array(N);
-        for(let it=0;it<8;it++){
-          const S=C.map(()=>[0,0,0,0]);
-          px.forEach(i=>{ let bj=0,bd=1e9; for(let j=0;j<K;j++){ const c=C[j],a=d[i*4]-c[0],b=d[i*4+1]-c[1],e=d[i*4+2]-c[2],q=a*a+b*b+e*e; if(q<bd){bd=q;bj=j;} } asg[i]=bj; const t=S[bj]; t[0]+=d[i*4];t[1]+=d[i*4+1];t[2]+=d[i*4+2];t[3]++; });
-          C=C.map((c,j)=>S[j][3]?[S[j][0]/S[j][3],S[j][1]/S[j][3],S[j][2]/S[j][3]]:c);
-        }
-        px.forEach(i=>{ const c=C[asg[i]]; d[i*4]=c[0]|0; d[i*4+1]=c[1]|0; d[i*4+2]=c[2]|0; d[i*4+3]=255; });
-      }
-      // 外框：透明格子旁邊有實心格子 → 深色（取旁邊顏色壓暗）
-      const out=new Uint8Array(N), oc=new Int32Array(N).fill(-1);
-      for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){ const i=y*gw+x; if(op[i]) continue;
-        const nb=[x>0?i-1:-1,x<gw-1?i+1:-1,y>0?i-gw:-1,y<gh-1?i+gw:-1]; for(const n of nb) if(n>=0&&op[n]){ out[i]=1; oc[i]=n; break; } }
-      for(let i=0;i<N;i++){
-        if(out[i]){ const n=oc[i]; d[i*4]=(d[n*4]*0.28+12)|0; d[i*4+1]=(d[n*4+1]*0.22+6)|0; d[i*4+2]=(d[n*4+2]*0.2+4)|0; d[i*4+3]=255; }
-        else if(!op[i]) d[i*4+3]=0;
-      }
-      sx.putImageData(id,0,0);
-      const bc=document.createElement('canvas'); bc.width=w; bc.height=h;
-      const bx=bc.getContext('2d'); bx.imageSmoothingEnabled=false; bx.drawImage(sc,0,0,w,h);
-      tm.remove(k); const t=tm.addCanvas(k,bc); if(t&&t.setFilter) t.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    }catch(err){ console.error('[px]',k,err); }
-  });
 }
 // 文字預設用同樣倍率點陣化，放大後不糊
 (function(){
