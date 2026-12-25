@@ -3146,7 +3146,7 @@ class GameScene extends Phaser.Scene {
       const _c=_lv.core; _gCore=0; this.core=_c?{on:true,R:0,next:0,warn:false,warnT:0,timer:_c.start,first:_c.first,step:_c.step,gap:_c.gap,max:_c.max}:{on:false,R:0}; }
     this.evtTimer=1e9; this.evtQueue=[];
     this.holes=[]; this.holeTimer=1e9;
-    this._dirT=(8+Math.random()*2)*BBQ_T.evGap; this._dirLast=null; this._dirLog=[]; this._dirGap=false; this._dirRand=null; this._nem={}; this._koPair={}; this._openUntil=0; // 事件導演：第一個大事件約 8–10 秒
+    this._dirT=(8+Math.random()*2)*BBQ_T.evGap; this._dirLast=null; this._dirLog=[]; this._dirGap=false; this._dirRand=null; this._nem={}; this._koPair={}; this._stk={}; this._openUntil=0; // 事件導演：第一個大事件約 8–10 秒
 
     // 圖層
     this.trailLayer=this.add.graphics().setDepth(9);
