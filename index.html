@@ -8508,7 +8508,7 @@ class GameScene extends Phaser.Scene {
 
   spawnRandEvent(force){
     const types=force?[force]:['soy','soy','lemon','lemon','skewer','ice','ice'];
-    const _ok=types.filter(t=>this.fx[t==='ice'?'iceDrop':t]!==false); // 只抽有開啟的事件
+    const _ok=types.filter(t=>this.fx[t==='ice'?'iceDrop':t]!==false||(force&&BBQ_LAB.has('mapev'))); // 只抽有開啟的事件（night-lab O：地圖招牌事件由導演指定）
     if(!_ok.length) return;
     const type=_ok[Math.floor(Math.random()*_ok.length)];
     if(type==='soy'||type==='lemon'){ this._spawnPour(type); return; }
@@ -10714,6 +10714,8 @@ class GameScene extends Phaser.Scene {
     const add=(k,w,on)=>{ if(on&&k!==this._dirLast) pool.push([k,w]); };
     add('holes',3,fx.holes); add('tilt',2*(lv.tiltMod||1),fx.tilt); add('ice',2,fx.iceDrop); add('fork',2*(lv.forkMod||1),fx.fork);
     add('flare',1,fx.flare); add('skewer',1,fx.skewer); add('soy',1,fx.soy); add('lemon',1,fx.lemon);
+    if(BBQ_LAB.has('mapev')){ const sig={lv1:['soy'],lv2:['lemon'],lv3:['skewer'],lv4:['soy','lemon','skewer']}[lv.key]||[]; // night-lab O：每張地圖的招牌事件
+      sig.forEach(k=>{ if(!fx[k]) add(k,sig.length>1?1.5:3,true); }); }
     this._dirT=2; if(!pool.length) return;
     let r=Math.random()*pool.reduce((a,b)=>a+b[1],0), k=pool[0][0];
     for(const [kk,w] of pool){ r-=w; if(r<=0){ k=kk; break; } }
