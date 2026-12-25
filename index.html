@@ -4572,6 +4572,7 @@ class GameScene extends Phaser.Scene {
     if(_crn){ n+=2; const nm=who===null?'你':who.label, vn=vic==='P'?(this.netRole?(window.MP.myNickname||'房主'):'你'):vic;
       this._pushFeed('👑 '+nm+' 擊落第一名 '+vn+' +2',who===null?'#ffe066':'#ffd84a');
       if(who===null) this._floatTxt(this.p.x,this.p.y-this._ovTop()-82,'👑 擊落第一名 +'+(2*_mul),'#ffd84a',true); }
+    if(ko&&(who===null||vic==='P')){ const _tg=this.fx&&this.fx.respawn&&(vh||0)>=70; if(_tg||_rev||_crn||_mul>1) this._miniKoFx(vic,who,_rev?'rev':_crn?'crn':_tg?'tgt':'dbl'); } // night-lab B
     if(_mul>1){ const bd=who===null?this._bd:who._bd; bd.dbl=(bd.dbl||0)+n*(_mul-1); n*=_mul; } // 加倍多出來的分數另外記（結算算式才對得起來）
     if(who===null){
       this.score=(this.score||0)+n;
@@ -10310,9 +10311,21 @@ class GameScene extends Phaser.Scene {
     },onComplete:()=>{ if(g.scene) g.destroy(); }});
   }
   // 大絕擊落：0.3 秒慢動作（連線時不慢，免得大家不同步）+ 鏡頭往那邊推近一點 + 大字（連續擊落 → 雙殺 / 三殺）
+  // night-lab B：普通擊落小特寫（不放慢）。被擊落的人在哪就往哪推近一點，中間偏上一行字
+  _miniKoFx(vic,who,kind){
+    try{
+      if(this._koZ||this.ultCinema||this.ultState) return;
+      const v=vic==='P'?this.p:(this.enemies||[]).find(e=>e.label===vic); if(!v) return;
+      const me=who===null, msg={rev:'⚔ 復仇成功！',crn:'👑 拉下第一名！',tgt:'🎯 擊落！',dbl:'⚡ 擊落 ×2！'}[kind];
+      const now=this.time.now;
+      this._koZ={t0:now,dur:520,n:1,zm:0.04,mini:1,ox:(v.x-W/2)*0.18,oy:(v.y-H/2)*0.18,cx:0,cy:0,wt0:now,slowEnd:0,
+        txt:this.add.text(W/2,H*0.3,me?msg:'被'+(who&&who.label?who.label:'')+'擊落',{fontSize:'36px',color:me?'#fff4c8':'#e8eef4',fontFamily:"'Huninn','Microsoft JhengHei',sans-serif",fontStyle:'bold',stroke:'#3a1606',strokeThickness:8}).setOrigin(0.5).setDepth(91).setScrollFactor(0)};
+      this._addTrauma(0.25,0.7);
+    }catch(err){ console.error('[miniKo]',err); }
+  }
   _ultKoFx(x,y){
     try{
-      const now=this.time.now; let k=this._koZ;
+      const now=this.time.now; let k=this._koZ; if(k&&k.mini){ this._koEnd(); k=null; } // 小特寫中又大絕擊落 → 換成大絕特寫
       if(k&&k.txt&&k.txt.scene){ k.n++; k.t0=now-84; k.dur=700; k.wt0=now; }
       else {
         if(k) this._koEnd();
@@ -10329,9 +10342,9 @@ class GameScene extends Phaser.Scene {
     const now=this.time.now, u=Math.min(1,(now-k.t0)/k.dur), Z=window.BBQ_Z||1;
     if(k.slowEnd&&now>=k.slowEnd){ k.slowEnd=0; this._slowK=1; this.tweens.timeScale=1; }
     let v=u<0.12?u/0.12:(u<0.5?1:Math.max(0,1-(u-0.5)/0.5)); v=v*v*(3-2*v);
-    const _zm=Z*(1+0.08*v), _mx=Math.max(0,(W-cam.width/_zm)/2), _my=Math.max(0,(H-cam.height/_zm)/2); // 放大後最多只能推到畫面邊
+    const _zr=k.zm||0.08, _zm=Z*(1+_zr*v), _mx=Math.max(0,(W-cam.width/_zm)/2), _my=Math.max(0,(H-cam.height/_zm)/2); // 放大後最多只能推到畫面邊
     const ox=Phaser.Math.Clamp(k.ox*v,-_mx,_mx), oy=Phaser.Math.Clamp(k.oy*v,-_my,_my); cam.scrollX+=ox-k.cx; cam.scrollY+=oy-k.cy; k.cx=ox; k.cy=oy; // 只動偏移量（跟震動一樣），不會跟震動打架
-    cam.setZoom(Z*(1+0.08*v));
+    cam.setZoom(Z*(1+_zr*v));
     const wu=Math.min(1,(now-k.wt0)/900);
     if(k.txt&&k.txt.scene){ const sc=wu<0.12?0.5+0.75*(wu/0.12):(wu<0.25?1.25-0.25*((wu-0.12)/0.13):1); k.txt.setScale(sc).setAlpha(wu<0.75?1:1-(wu-0.75)/0.25); }
     if(u>=1&&wu>=1) this._koEnd();
