@@ -7464,7 +7464,7 @@ class GameScene extends Phaser.Scene {
             this.showPop('🪞 '+e.label+' 有鋁箔，你被彈回來了！'); this._foilClang((this.p.x+e.x)/2,(this.p.y+e.y)/2,e);
             this._hitFeel({x:(this.p.x+e.x)/2,y:(this.p.y+e.y)/2,dx:-mx,dy:-my,power:1.1,anim:this.pAnim});
             this.dashState.active=false;
-          } else if(this.fx.clash&&e.charging&&((e.chDx*(this.p.x-e.x)+e.chDy*(this.p.y-e.y))/(Math.hypot(this.p.x-e.x,this.p.y-e.y)||1))>0.5){
+          } else if(this.fx.clash&&(e.charging||(BBQ_LAB.has('clash')&&this.time.now-(e._chEndT||-1e9)<250))&&((e.chDx*(this.p.x-e.x)+e.chDy*(this.p.y-e.y))/(Math.hypot(this.p.x-e.x,this.p.y-e.y)||1))>(BBQ_LAB.has('clash')?0:0.5)){ // night-lab D：?lab=clash 放寬
             this._clash(e,i,mx,my,resist,charBst);
           } else {
           this._hitFeel({x:(this.p.x+e.x)/2,y:(this.p.y+e.y)/2,dx:mx,dy:my,power:charBst*resist,anim:e.anim});
@@ -7922,7 +7922,7 @@ class GameScene extends Phaser.Scene {
       else if(e.charging){
         e.chargeTime-=dt;
         e.vx=e.chDx*4.5; e.vy=e.chDy*4.5;
-        if(e.chargeTime<=0){e.charging=false; e.vx*=0.25; e.vy*=0.25; e._openUntil=this.time.now+BBQ_T.openMs;}
+        if(e.chargeTime<=0){e.charging=false; e.vx*=0.25; e.vy*=0.25; e._openUntil=this.time.now+BBQ_T.openMs; e._chEndT=this.time.now;}
       } else if(edist>52&&!onOil&&!e.remote&&_prD!==0){
         let gx=tgt.x, gy=tgt.y;
         if(tac==='pack'&&edist>90){ // 圍剿：從「中心那一側」分散包抄，推的方向是往外
