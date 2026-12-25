@@ -6071,6 +6071,24 @@ class GameScene extends Phaser.Scene {
   }
   // ── 打擊感：頓幀 + 受擊閃白/擠壓 + 衝擊星 + 重擊音 ─────────────
   // o: {x,y,dx,dy,power(約 0.5~2), anim:受擊者動態狀態, freeze:毫秒(0=不頓幀), star:false 可關閉衝擊星}
+  // night-lab A：S 技能命中的回饋。以前 _skillHit 只有角色擠一下，震動只有 1–2px，打中像沒打中。
+  // 不走 _hitFeel：那裡有頓幀和 Math.random，會改變固定種子的結果；這裡只動鏡頭和畫面，星星角度用座標算。
+  _skFx(x,y,F){
+    try{
+      const pw=Math.min(1.2,0.6+(F||100)/250);
+      this._addTrauma(0.32+pw*0.12,0.7);
+      const now=this.time.now; if(now-(this._skFxT||-1e9)<90) return; this._skFxT=now; // 一次打中好幾個只畫一顆，8 人時不雜
+      const g=this.add.graphics().setDepth(26).setPosition(x,y);
+      const R=14+pw*8, r=R*0.45, n=6, rot=((Math.round(x)*11+Math.round(y)*17)%180)*Math.PI/180;
+      const pts=[]; for(let k=0;k<n*2;k++){ const a=rot+k*Math.PI/n, rr=k%2?r:R; pts.push({x:Math.cos(a)*rr,y:Math.sin(a)*rr}); }
+      g.fillStyle(0xfff4c0,0.95); g.fillPoints(pts,true); g.lineStyle(3,0xffc23d,0.95); g.strokePoints(pts,true,true);
+      this.tweens.add({targets:g,scaleX:1.6,scaleY:1.6,alpha:0,duration:200,ease:'Quad.easeOut',onComplete:()=>{ if(g.scene) g.destroy(); }});
+      const ac=this.ac; if(ac){ const t=ac.currentTime, o=ac.createOscillator(), gn=ac.createGain();
+        o.type='triangle'; o.frequency.setValueAtTime(260,t); o.frequency.exponentialRampToValueAtTime(90,t+0.1);
+        gn.gain.setValueAtTime(0.28,t); gn.gain.exponentialRampToValueAtTime(0.001,t+0.12);
+        o.connect(gn); gn.connect(BBQVol.out(ac)); o.start(t); o.stop(t+0.13); }
+    }catch(err){ console.error('[skFx]',err); }
+  }
   _hitFeel(o){
     try{
       const pw=Math.max(0.3,o.power||1);
@@ -6364,6 +6382,7 @@ class GameScene extends Phaser.Scene {
     e._lastHitBy='player'; e._lastHitT=this.time.now;
     const k=(this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+(e.heat||0)/100*BBQ_T.hkS):Math.min(1.4,1+(e.heat||0)/100*0.6);
     this._charImpact(e.anim,nx,ny,1.0);
+    this._skFx(e.x,e.y,F); // night-lab A：技能打中也要有感（震動＋星＋咚）
     if(this.netRole==='host'&&this._netEv) this._netEv.push({k:'h',x:Math.round(e.x),y:Math.round(e.y),dx:+nx.toFixed(2),dy:+ny.toFixed(2),p:1,v:e.pid||('a'+i),s:1});
     this.tweens.add({targets:e,x:e.x+nx*F*k,y:e.y+ny*F*k,duration:dur||240,ease:'Cubic.easeOut',onComplete:()=>this.checkEnemyFall(e,i)});
     return true;
