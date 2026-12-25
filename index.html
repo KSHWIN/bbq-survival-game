@@ -5366,7 +5366,7 @@ class GameScene extends Phaser.Scene {
   _netSendEnd(win,aborted){
     if(this._netEndSent) return; this._netEndSent=true;
     const board=this._finalScores(win), rv=this._rivalText();
-    if(!aborted){ try{ this._tallyAdd(board); }catch(e){ console.error('[tally]',e); } } // 房主按 ESC 中途結束的不算一局
+    if(!aborted){ try{ this._tallyAdd(board); }catch(e){ console.error('[tally]',e); } this._rvMerge(); } // 房主按 ESC 中途結束的不算一局
     { const P=(window.MP.tally&&window.MP.tally.p)||{}; board.forEach(r=>{ if(r.w==null){ const o=r.hu&&P[r.id==='H'?window.MP.myId:r.id]; r.w=o?o.w:0; } }); }
     window.MP.socket.emit('game_over',{board:board.map(r=>({id:r.id,name:r.name,score:r.score,hits:r.hits,kos:r.kos,deaths:r.deaths,alive:r.alive,bd:r.bd||{},w:r.w||0,aw:r.aw||'',tm:r.tm||'none',rv})),tally:window.MP.tally||null});
   }
@@ -5384,6 +5384,27 @@ class GameScene extends Phaser.Scene {
     return T;
   }
   // 連線中按 ESC：房主 → 直接結算給大家；客戶端 → 自己回等待室
+  // night-lab I：跨局宿敵帳本（key = '甲>乙' 名字，值 = 甲擊落乙幾次）
+  _rvBook(){ if(!window._bbqRv){ try{ window._bbqRv=JSON.parse(sessionStorage.getItem('bbq_rv')||'{}')||{}; }catch(e){ window._bbqRv={}; } } return window._bbqRv; }
+  _rvName(k){ return k==='P'?(this.netRole?(window.MP.myNickname||'房主'):'你'):k; }
+  _rvMerge(){
+    if(this._rvMerged||this.netRole==='client') return; this._rvMerged=true;
+    const B=this._rvBook(), P=this._koPair||{};
+    Object.keys(P).forEach(pk=>{ const [a,b]=pk.split('>'), k=this._rvName(a)+'>'+this._rvName(b); B[k]=(B[k]||0)+P[pk]; });
+    try{ sessionStorage.setItem('bbq_rv',JSON.stringify(B)); }catch(e){}
+  }
+  _rivalBanner(){
+    try{
+      if(this.netRole==='client'||!(this.fx&&this.fx.respawn)) return;
+      const B=this._rvBook(), here=new Set([this._rvName('P'),...(this.enemies||[]).map(e=>e.label)]);
+      let best=null;
+      Object.keys(B).forEach(pk=>{ const [a,b]=pk.split('>'); if(!here.has(a)||!here.has(b)||a===b) return;
+        const ab=B[pk]||0, ba=B[b+'>'+a]||0, tot=ab+ba; if(tot>=3&&(!best||tot>best.tot)) best={a,b,ab,ba,tot}; });
+      if(!best) return;
+      const me=this._rvName('P'); if(best.b===me){ best={a:best.b,b:best.a,ab:best.ba,ba:best.ab,tot:best.tot}; } // 有你的話你放左邊
+      this._banner('⚔ 宿敵對決',best.a+'　'+best.ab+' : '+best.ba+'　'+best.b+'（之前互相擊落）');
+    }catch(err){ console.error('[rivalBanner]',err); }
+  }
   _rivalText(){
     const P=this._koPair||{}, nm=k=>k==='P'?(this.netRole?(window.MP.myNickname||'房主'):'你'):k;
     let best=null;
@@ -5777,7 +5798,7 @@ class GameScene extends Phaser.Scene {
       o.type='triangle'; o.frequency.setValueAtTime(f,t); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol||0.22,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
       o.connect(g); g.connect(BBQVol.out(ac)); o.start(t); o.stop(t+dur+0.03); }catch(e){} };
     const start=()=>{ if(started) return; started=true; this._introOpen=false; this.time.paused=false; this.tweens.resumeAll(); };
-    const done=()=>{ start(); this._locS=2.6; [dim,ring,txt,me,meR].forEach(o=>{ try{ if(o.scene) o.destroy(); }catch(e){} }); };
+    const done=()=>{ start(); this._locS=2.6; [dim,ring,txt,me,meR].forEach(o=>{ try{ if(o.scene) o.destroy(); }catch(e){} }); this.time.delayedCall(1000,()=>this._rivalBanner()); };
     const frame=()=>{
       if(!txt.scene||!this.sys||!this.sys.isActive()){ done(); return; } // 倒數中切場景/重開
       const el=performance.now()-t0, idx=Math.floor(el/BEAT);
@@ -7027,6 +7048,7 @@ class GameScene extends Phaser.Scene {
   // 結算面板：標題、原因、本局統計、三個大按鈕（滑鼠或鍵盤都可以）
   _showResult(win,boardIn){
     if(this._resultShown) return; this._resultShown=true;
+    if(!this.netRole&&!boardIn) this._rvMerge(); // night-lab I
     Object.keys(this._ems||{}).forEach(k=>{ const o=this._ems[k]; if(o&&o.c&&o.c.scene) o.c.destroy(); }); this._ems={};
     const title=this.statusTxt.text, reason=this.subTxt.text;
     this.statusTxt.setText(''); this.subTxt.setText('');
