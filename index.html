@@ -6791,7 +6791,7 @@ class GameScene extends Phaser.Scene {
         const kx=G.x+45+Math.random()*(G.w-90);
         const ky=G.y+45+Math.random()*(G.h-90);
         this.evtQueue.push({type:'skewer',x:kx,targetY:ky,
-          state:'warn',timer:0.9,curY:G.y-80,done:false});
+          state:'warn',timer:0.9,curY:G.y-80,done:false,chef:1}); // chef：廚師暴走噴的，不算「沒插到」（不然會一直連鎖暴走）
       });
     }
   }
@@ -8690,7 +8690,7 @@ class GameScene extends Phaser.Scene {
               this.cameras.main.shake(340,0.016);
               this.showPop('⚡ 被竹簽穿了！不能動！');
               this.forkMisses=0; // 插到人 → 廚師滿足，重置
-            } else {
+            } else if(!ev.chef){
               this.forkMisses++;
               if(this.forkMisses>=3){ this.forkMisses=0; this._triggerChefAngry(); }
             }
