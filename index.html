@@ -7100,7 +7100,7 @@ class GameScene extends Phaser.Scene {
     const SEG=[
       ['撞中',0x3987e5,'#ffffff',b=>b.hitPts||0,'撞中 +'+(_lm?'0.5':'1')],
       ['擊落',0xd95926,'#ffffff',b=>(b.ko||0)*3,'擊落 +3'],
-      [b=>(b.tgt?'🎯':'')+(b.rev?'⚔':'')+(b.crn?(BBQ_LAB.has('bounty')?'💰':'👑'):''),0x199e70,'#0d0703',b=>((b.tgt||0)+(b.rev||0)+(b.crn||0))*2,_lm?'🎯⚔👑 加分 +2':'👑 擊落第一名 +2'],
+      [b=>(b.tgt?'🎯':'')+(b.rev?'⚔':'')+(b.crn?(BBQ_LAB.has('bounty')?'💰':'👑'):''),0x199e70,'#0d0703',b=>((b.tgt||0)+(b.rev||0)+(b.crn||0))*2,_lm?(BBQ_LAB.has('bounty')?'🎯⚔ +2・💰 懸賞':'🎯⚔👑 加分 +2'):'👑 擊落第一名 +2'],
       ['⚡',0xc98500,'#0d0703',b=>b.dbl||0,'⚡ 最後 10 秒 ×2'],
       [b=>(b.ast?'🍶':'')+((b.gh||b.gko)?'👻':''),0xd55181,'#ffffff',b=>(b.ast||0)+(b.gh||0)*0.5+(b.gko||0),'🍶 助攻・👻 鬼魂'],
       ['存活',0x008300,'#ffffff',b=>b.surv||0,'存活 +3']];
