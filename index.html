@@ -1335,6 +1335,8 @@ const BBQ_T_DEF={ push:140, aiPush:95, dash:115, dashV:560, dashCD:1.2, whiffCD:
 const BBQ_T=Object.assign({},BBQ_T_DEF); window.BBQ_T=BBQ_T; window.BBQ_T_DEF=BBQ_T_DEF;
 // ?sz=0.8：試試看角色縮小（圖、身體碰撞、撞得到的距離一起縮）。沒加參數 = 1，完全沒作用
 const BBQ_SZ=(()=>{ try{ const v=parseFloat(new URLSearchParams(location.search).get('sz')); return (v>=0.5&&v<=1.5)?v:1; }catch(e){ return 1; } })(); window.BBQ_SZ=BBQ_SZ;
+// night-lab 試玩開關：網址加 ?lab=combo,clash,push,mapev（沒加就跟原本一模一樣）。連線時看房主的網址（規則都在房主算）
+const BBQ_LAB=(()=>{ try{ return new Set((new URLSearchParams(location.search).get('lab')||'').split(',').map(x=>x.trim()).filter(Boolean)); }catch(e){ return new Set(); } })(); window.BBQ_LAB=BBQ_LAB;
 if(BBQ_SZ!==1){ BBQ_T_DEF.hitR=Math.round(48*BBQ_SZ); BBQ_T.hitR=BBQ_T_DEF.hitR; }
 // 復活 = 食材從上面掉回烤盤：出局後等 wait 秒（落點有光柱）→ fall 秒掉下來 → 落地後站穩 hold 秒（不能動、無敵、不加熱）→ 可以動了才開始無敵倒數（BBQ_T.inv）
 // _dropT = 還剩幾秒才能動（wait + fall + hold 一路倒數到 0）
@@ -6414,6 +6416,7 @@ class GameScene extends Phaser.Scene {
     const k=(this.fx&&this.fx.heatKnock)?(BBQ_T.hkB+(e.heat||0)/100*BBQ_T.hkS):Math.min(1.4,1+(e.heat||0)/100*0.6);
     this._charImpact(e.anim,nx,ny,1.0);
     this._skFx(e.x,e.y,F); // night-lab A：技能打中也要有感（震動＋星＋咚）
+    if(BBQ_LAB.has('combo')){ e._openUntil=Math.max(e._openUntil||0,this.time.now+1000); e._comboUntil=this.time.now+1000; } // night-lab E：技能打中留 1 秒破綻
     if(this.netRole==='host'&&this._netEv) this._netEv.push({k:'h',x:Math.round(e.x),y:Math.round(e.y),dx:+nx.toFixed(2),dy:+ny.toFixed(2),p:1,v:e.pid||('a'+i),s:1});
     this.tweens.add({targets:e,x:e.x+nx*F*k,y:e.y+ny*F*k,duration:dur||240,ease:'Cubic.easeOut',onComplete:()=>this.checkEnemyFall(e,i)});
     return true;
@@ -7475,7 +7478,8 @@ class GameScene extends Phaser.Scene {
           else if(charBst>1.8)this.showPop('🔥 脆了！飛出去！');
           else if(resist<1)this.showPop('💪 撐住了！');
           else this.showPop('💥 撞飛！');
-          if((e._openUntil||0)>this.time.now){ this.showPop('⏱ 抓到破綻！飛更遠'); this._tip('opening',e.x,e.y,'⏱ 抓破綻','對手剛衝完有 0.7 秒空檔（黃圈），這時撞他會飛 1.35 倍。先閃開他的衝刺，再撞回去！'); }
+          if((e._comboUntil||0)>this.time.now){ e._comboUntil=0; this.showPop('🔗 COMBO！技能接衝撞'); this._floatTxt(e.x,e.y-50,'🔗 COMBO','#ffd23f',true); } // night-lab E
+          else if((e._openUntil||0)>this.time.now){ this.showPop('⏱ 抓到破綻！飛更遠'); this._tip('opening',e.x,e.y,'⏱ 抓破綻','對手剛衝完有 0.7 秒空檔（黃圈），這時撞他會飛 1.35 倍。先閃開他的衝刺，再撞回去！'); }
           this.tweens.add({targets:e,
             x:e.x+mx*this.dashState.force*resist*charBst*this._ultKnockMul(e)*this._windMul(mx,my),
             y:e.y+my*this.dashState.force*resist*charBst*this._ultKnockMul(e)*this._windMul(mx,my),
