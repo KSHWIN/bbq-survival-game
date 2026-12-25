@@ -428,6 +428,29 @@
 - **pui6 手機放大模式**：DOM 排行 `sbUpd` 是照抄遊戲排行字的顏色、用 `#ffe066` 認自己 → 加 `SB_COL` 把新配色對回舊顏色。
 - 測過：每個補丁後 `checkall.py` ALL_BLOCKS_OK；固定種子 `SEED=1000 STRATS=smart VARS='[{"ck":"pork"}]'` 3 局 hash 改前改後一樣；電腦截圖（首頁、選角、第 1 / 3 張地圖、結算，`uishots.js` / `resultshot.js`）；手機 iPhone 13 橫拿全景 / 放大模式（`mgameshot.js`）。**沒測**：連線（加入的人畫面的 `_hudDraw` / 排行木框只靠程式閱讀）、真機效能、隊伍制結算畫面。
 
+## 夜間改良 night-lab（2026-12-26 凌晨，分支 night-lab，未合併）
+
+起因：使用者說「打起來不夠爽、多人互動不夠、玩幾局就膩」。開 4 個研究分身（戰鬥手感／多人互動／重玩性模擬 280 局／同類遊戲）＋評審排順序，整晚照順序做。
+規則：純畫面的直接開；改規則的加 `?lab=` 開關（`BBQ_LAB` Set，逗號分隔，連線看房主網址），沒開時固定種子 hash 一樣（`SEED=1000 STRATS=smart VARS='[{"ck":"pork"}]'` 3 局）。
+
+| 項目 | 開關 | 做法 | 測試 |
+|---|---|---|---|
+| A 技能命中打擊感 | 直接開 | `_skillHit` → `_skFx`：震動、金色六角星（角度用座標）、三角波咚；不走 `_hitFeel`（有頓幀＋Math.random） | nlA.js |
+| H 仇人同步 | 直接開 | `_nemSn()` 把 `_nem`（名字）放快照 `nm`；客戶端 `_myNem` → 名牌「⚔仇人」＋3.3 秒提示 | mpnem.js（雙視窗） |
+| B 普通擊落小特寫 | 直接開 | `_miniKoFx`：🎯／⚔／👑／最後 10 秒、跟你有關才出；共用 `_koZ`（`zm` 0.04、`mini`），不放慢；大絕擊落會取代 | nlB.js |
+| I 跨局宿敵帳本 | 直接開 | `_rvMerge`（結算時把 `_koPair` 加進 sessionStorage `bbq_rv`）、`_rivalBanner`（倒數完 1 秒，在場一對累計 ≥3 次） | nlI.js |
+| E 技能破綻 COMBO | `combo` | `_skillHit` 設 `_openUntil`/`_comboUntil` +1 秒，衝撞時「🔗 COMBO」，倍率沿用 `openMul` | nlE.js |
+| D 對撞更常發生 | `clash` | 夾角門檻 0.5→0、AI 剛衝完 250ms（`e._chEndT`）也算；模擬 48 局 0.75→1.48 次/局 | sim_lab.js |
+| F 開場推得動 | `push` | 載入時 `BBQ_T.hkB=0.75`；模擬 48 局玩家擊落 4.31→5.25 | sim_lab.js（**sim 每局會把 BBQ_T 重設成預設，要用 VARS 的 t 覆蓋**） |
+| O 地圖招牌事件 | `mapev` | `_dirTick` 依地圖加 醬油／檸檬／竹簽（lv4 三種），`spawnRandEvent` 放行導演指定的 | sim_rp_lab.js（記錄 `_dirLog`） |
+| 連殺懸賞 | `bounty` | `_stk` 連殺表，≥2 頭上 💰(2×連殺)，擊落他拿走；任何出局歸零；皇冠關掉；分數記在 bd.crn（÷2），結算標 💰；快照 `bt` | nlBT.js、nlBT2.js |
+| 修 bug：竹簽連鎖暴走 | — | 廚師暴走噴的竹簽（`chef:1`）不算沒插到；以前會指數暴增、幾局後瀏覽器當掉（竹簽預設關，設定打開才會中） | sim_rp_lab.js lv3 6 局 |
+
+沒做（要使用者決定）：規則卡／投票下一局、落後者加分、邊緣搖晃救命、復活瞄準砸人、鬼魂押寶、隊友砲彈、頓幀依熟度分段、熟練度／貼紙簿。
+還沒測：真人手感；B 小特寫只有房主／單人看得到（加入的人沒有）；懸賞的加入者名牌只看程式沒跑雙視窗；F 在連線時客戶端預測用自己的 hkB（房主有開、客戶端沒開會有一點位置修正）。
+測試檔都在 bbqtools：`nl_common.js`、`nlA/B/E/F/I/BT/BT2.js`、`mpnem.js`、`mpnem_lab.js`、`sim_lab.js`、`sim_rp_lab.js`；補丁 `fb/na1 nh1 nb1 ni1 ne1 nd1 nf1 nfix1 no1 nbt1 nbt2.py`。
+注意：`sim_rp_lab.js` 兩個同時跑會讓瀏覽器當掉；改 index.html 不要用 `sed -i`（會變 LF）。
+
 ## 遊戲啟動 / 關閉邏輯
 - `gameInstance` 是全域變數，管理單一 Phaser 實例
 - `createGame()` 在建新實例之前會先 destroy 舊的
