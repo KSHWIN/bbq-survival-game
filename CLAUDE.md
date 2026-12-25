@@ -77,6 +77,7 @@
 - 衝撞：`doPush`、`_aimAssist`、`_dashWhiff`、`_hitFeel`、`checkEnemyFall(e,i,natural,force)`
 - 技能 / 大絕：`useAbility`、`_skillHit`、`_safeDest`、`fireUltimate` / `updateUltState` / `_clearUltState`、`_ulOk`、`_beefSlam`、`_isWet`、`_pepAiSteer`、`_rollAiDodge`、`_baconRoll`、`_wingBomb` / `_wingAir`、`_clipRect`、`_flamePoly`、`_inWater` / `_tofuSplash`、`_ultKnockMul`、`_aiUltTick` / `_aiUltBoom`；特寫 `doUltimate`、音效 `_ultSfx`、大絕擊落慢動作 `_ultKoFx` / `_koFxTick`（連線時不放慢）
 - AI：`_aiBrain`、`_packTarget`、`bbqPickAi`
+- 比賽中資訊列：`_hudDraw`（熟度條 + A/S/D 圓鈕，舊的條物件只是藏起來）、`_sbBgDraw`（排行木框）、`_fireGlow`（火光）、暗角 `bbqVig`；配色只用木頭咖啡 / 奶油白 / 暖金（Grep `## 外觀升級`）
 - 畫面：`_animChar(sp,st,x,y,dt,o)`（所有角色動作，只改畫面）、`_bgSync`（背景不跟著鏡頭震）、`_outFx`（出局動畫）、`_selfMark`（自己在哪）、`_updateLivesFx`（頭上標記）、`drawGrill` / `bbqMakeGrillTex`
 - 連線：`_hostTick`（快照）、`_clientUpdate`、`_remoteControl`、`_remoteSkill`、`_rClaim`、`_predHitTry`、`_netFollow`、`_netItems`
 - 大廳：`Lobby._show`、`_launchGame`、`rematch`、`_updatePlayerList`、`showOb`、`showPractice`

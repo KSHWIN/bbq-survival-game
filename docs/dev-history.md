@@ -418,6 +418,16 @@
 - 還沒測：手機真機、連線模式、GPU 效能（多一次全畫面濾鏡 + 一個鏡頭）。
 - 限制：只是「把現有圖轉成像素」，角色臉在 35 格裡會糊；真的要走像素風要重畫角色（Agent Sprite Forge 這類工具要接生圖 / 圖生影片，會花錢）。
 
+## 外觀升級（pui1–pui6，2026-12-25）
+使用者貼了一張「叫 Claude 把作品升級成專業水準」的指令圖（統一配色、柔和光影、前中後層次、字體主次、留白、按鈕動畫、只改外觀不改玩法），要求全做。補丁在 `bbqtools/fb/pui1.py`～`pui6.py`，每個都有 `fb/index_before_puiN.html`。
+- **pui1 比賽中資訊列**：左上換成木框資訊卡（頭像 `c.img`、名字、分數、熟度條、A / S / D 圓形技能鈕、大絕能量點），右上計時器加底板，排行改成木框小卡（自己那一行金底深咖啡字）。配色只用木頭咖啡 `0x3a1d0b/0x5b3216`、奶油白 `#fff1d6`、暖金 `#ffd23f`；字型 Huninn。**舊的條 / Ready 字物件都還在（更新程式還在 set width / setText），只是 setVisible(false)**；新的熟度條和技能鈕由 `_hudDraw()` 每幀畫（房主 / 單人和加入的人兩條更新路線都在 `updateUltUI()` 後面呼叫），排行木框由 `_sbBgDraw(n,meIdx)` 每 0.25 秒跟著排行重畫。`ultLbl` / 大絕點的顏色也改成同一套。
+- **pui2 光影**：暗角圖 `bbqVig`（canvas 放射漸層，depth -0.5，`setScrollFactor(0)`，在烤盤圖上面、所有遊戲圖層和 HUD 下面）；火焰圈暖光 `_fireGlow()`（`_glowLayer` depth -0.4、ADD 混色，畫火焰圈邊框前呼叫，兩個呼叫點）；角色陰影多一圈很淡的外圈。
+- **pui3 打擊感**：`_hitFeel` 的衝擊星後面多一圈外擴白圈 + 6 顆小火花（角度用座標算，不抽 Math.random）。
+- **pui4 選角**：角色卡 / 地圖卡 / 底下按鈕的放大改成補間，角色卡移上去頭像跳一下，按鈕按下回彈。
+- **pui5 結算**：外框改成木框 + 名次顏色內緣（第一名暖金、贏柔和綠 `0x8fd6a0`、輸暖橘 `0xe8835a`、隊伍制照隊伍色），按鈕改成圓角立體（`paint(c,a)`，原長方形留著當點擊範圍 alpha 0.001；房主「再來一局」的 rf() 改呼叫 `_rb.paint`），`_showResult` 裡的字型換成 Huninn。
+- **pui6 手機放大模式**：DOM 排行 `sbUpd` 是照抄遊戲排行字的顏色、用 `#ffe066` 認自己 → 加 `SB_COL` 把新配色對回舊顏色。
+- 測過：每個補丁後 `checkall.py` ALL_BLOCKS_OK；固定種子 `SEED=1000 STRATS=smart VARS='[{"ck":"pork"}]'` 3 局 hash 改前改後一樣；電腦截圖（首頁、選角、第 1 / 3 張地圖、結算，`uishots.js` / `resultshot.js`）；手機 iPhone 13 橫拿全景 / 放大模式（`mgameshot.js`）。**沒測**：連線（加入的人畫面的 `_hudDraw` / 排行木框只靠程式閱讀）、真機效能、隊伍制結算畫面。
+
 ## 遊戲啟動 / 關閉邏輯
 - `gameInstance` 是全域變數，管理單一 Phaser 實例
 - `createGame()` 在建新實例之前會先 destroy 舊的
