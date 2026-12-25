@@ -4388,6 +4388,9 @@ class GameScene extends Phaser.Scene {
       else if(en.ok&&en.smk){ g.lineStyle(3,0xbb88ff,0.4+0.4*pulse); g.strokeCircle(en.x,en.y+4,33+pulse*3); } // 易飛
       T.tg.setVisible(hot).setPosition(en.x+28,en.y-30).setAlpha(0.55+0.45*pulse);
       if(T.rv) T.rv.setVisible(!!(k>0&&en.ok&&!en.gh&&this._nem&&this._nem.P===en.n&&!this._pOut)).setPosition(en.x-30,en.y-34);
+      if(BBQ_LAB.has('bounty')){ const _bk=k===0?'P':en.n, _bs=(this._stk&&this._stk[_bk])||0; // night-lab：懸賞金額
+        if(!T.bt) T.bt=this.add.text(0,0,'',{fontSize:'14px',color:'#ffd84a',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#3a2400',strokeThickness:4}).setOrigin(0.5).setDepth(31);
+        T.bt.setVisible(_bs>=2&&en.ok&&!en.gh).setText('💰'+(_bs*2)).setPosition(en.x+30,en.y-34); }
       if(en.ok&&en.op){ g.lineStyle(3,0xfff066,0.45+0.55*pulse); g.strokeCircle(en.x,en.y+4,25); } // 破綻（剛衝完 / 撲空）
       if(en.gh) T.hp.setVisible(true).setText('👻 '+en.n+this._rvPips(en.rv)).setColor('#bcd8ff').setFontSize(13).setPosition(en.x,en.y-38);
       else T.hp.setVisible(on&&en.ok).setText('❤'.repeat(Math.max(0,en.lv||0))).setColor('#ff5a6a').setFontSize(11).setPosition(en.x,en.y+32);
@@ -4446,6 +4449,7 @@ class GameScene extends Phaser.Scene {
     return best||{x:G.x+G.w/2,y:G.y+G.h/2};
   }
   _respawnPlayer(){
+    if(this._stk) this._stk.P=0; // night-lab：懸賞連殺歸零
     const reason=this.subTxt.text||'出局'; this.subTxt.setText('');
     this.tweens.killTweensOf(this.p);
     this._outHeat=this.heat; // 出局那一刻的熟度（回場時不會比這個高）
@@ -4469,6 +4473,7 @@ class GameScene extends Phaser.Scene {
       this.tweens.add({targets:g,scaleX:0.2,scaleY:0.2,alpha:0,duration:400,onComplete:()=>{ if(g.scene) g.destroy(); }}); }catch(err){}
   }
   _respawnEnemy(e,i){
+    if(this._stk) this._stk[e.label]=0; // night-lab：懸賞連殺歸零
     const had=e._rsPos&&this._spotOk(e._rsPos), pos=had?e._rsPos:this._pickSafeSpot(); e._rsPos=pos; // 等的時候落點剛好破洞 / 剝落 → 換一個
     if(!had) this._respawnBeacon(0,0,pos.x,pos.y,BBQ_DROP.fall*1000+250,true);
     this.tweens.killTweensOf(e);
@@ -4575,7 +4580,14 @@ class GameScene extends Phaser.Scene {
     if(_crn){ n+=2; const nm=who===null?'你':who.label, vn=vic==='P'?(this.netRole?(window.MP.myNickname||'房主'):'你'):vic;
       this._pushFeed('👑 '+nm+' 擊落第一名 '+vn+' +2',who===null?'#ffe066':'#ffd84a');
       if(who===null) this._floatTxt(this.p.x,this.p.y-this._ovTop()-82,'👑 擊落第一名 +'+(2*_mul),'#ffd84a',true); }
-    if(ko&&(who===null||vic==='P')){ const _tg=this.fx&&this.fx.respawn&&(vh||0)>=70; if(_tg||_rev||_crn||_mul>1) this._miniKoFx(vic,who,_rev?'rev':_crn?'crn':_tg?'tgt':'dbl'); } // night-lab B
+    let _bty=0;
+    if(BBQ_LAB.has('bounty')&&ko&&vic&&this.fx&&this.fx.respawn){ const kk=who===null?'P':who.label; // night-lab：連殺懸賞
+      if(kk!==vic){ const S=this._stk||(this._stk={}); _bty=(S[vic]||0)>=2?S[vic]*2:0; S[vic]=0; S[kk]=(S[kk]||0)+1;
+        if(_bty){ n+=_bty; const bd=who===null?(this._bd=this._bd||{}):(who._bd=who._bd||{}); bd.crn=(bd.crn||0)+_bty/2;
+          const nm=who===null?'你':who.label, vn=vic==='P'?(who===null?'':'你'):vic; this._pushFeed('💰 '+nm+' 拿下 '+vn+' 的懸賞 +'+_bty,who===null?'#ffe066':'#ffd84a');
+          if(who===null) this._floatTxt(this.p.x,this.p.y-this._ovTop()-82,'💰 懸賞 +'+(_bty*_mul),'#ffd84a',true); }
+        else if(S[kk]>=2){ const nm=who===null?'你':who.label; this._pushFeed('💰 '+nm+' 連殺 '+S[kk]+'！懸賞 '+(S[kk]*2)+' 分',who===null?'#ffe066':'#ffd84a'); } } }
+    if(ko&&(who===null||vic==='P')){ const _tg=this.fx&&this.fx.respawn&&(vh||0)>=70; if(_tg||_rev||_crn||_bty||_mul>1) this._miniKoFx(vic,who,_bty?'bty':_rev?'rev':_crn?'crn':_tg?'tgt':'dbl'); } // night-lab B
     if(_mul>1){ const bd=who===null?this._bd:who._bd; bd.dbl=(bd.dbl||0)+n*(_mul-1); n*=_mul; } // 加倍多出來的分數另外記（結算算式才對得起來）
     if(who===null){
       this.score=(this.score||0)+n;
@@ -4592,6 +4604,7 @@ class GameScene extends Phaser.Scene {
   // 👑 皇冠：目前第一名戴（至少 3 分；要「超過」現任才換人，同分不換）。擊落他 +2 → 大家會去打第一名。
   // 鬼魂不戴（打不到）。this._crown = 'P'（自己）/ 敵人物件 / null；連線用快照 cr 傳 id。
   _crownTick(dt){
+    if(BBQ_LAB.has('bounty')){ this._crown=null; return; } // night-lab：懸賞模式不戴皇冠
     this._crT=(this._crT||0)-dt; if(this._crT>0) return; this._crT=0.2;
     if(!this.alive) return;
     const lm=!!(this.fx&&this.fx.respawn), c=[];
@@ -5333,7 +5346,9 @@ class GameScene extends Phaser.Scene {
     if(!(this.fx&&this.fx.respawn)||!this._nem) return {};
     const hn=window.MP.myNickname||'房主', o={}; let n=0;
     for(const k in this._nem){ const v=this._nem[k]; if(!v) continue; o[k==='P'?hn:k]=v==='P'?hn:v; n++; }
-    return n?{nm:o}:{};
+    const r=n?{nm:o}:{};
+    if(BBQ_LAB.has('bounty')&&this._stk){ const b={}; let m=0; for(const k in this._stk){ if(this._stk[k]>=2){ b[k==='P'?hn:k]=this._stk[k]*2; m++; } } if(m) r.bt=b; } // night-lab：懸賞
+    return r;
   }
   _hostTick(dt){
     this._netT-=dt; this._netZT-=dt; this._netTk=(this._netTk||0)+1;
@@ -5484,7 +5499,7 @@ class GameScene extends Phaser.Scene {
       if(en.a&&!_dh){ this._animChar(rec.sp,rec.anim,rec.x,rec.y,dt,{base:rec.sp.baseScale,heat:en.h,shadow:this.shadowLayer,sizeMul:((en.bf||0)&1)&&!en.gh?1.6:1,lift:bbqDropLift(_dp,rec.y),hold:bbqDropHold(_dp),inv:(en.g&&!en.gh&&!_dp)?Math.min(1,en.g/10/BBQ_T.inv):0,dash:(en.d&&!en.gh)?{dx:en.d[0]/10,dy:en.d[1]/10}:null});
         if(en.gh) rec.sp.setTint(0xaaccff); else this._litTint(rec.sp,en.h);
         rec.sp.setAlpha(en.gh?0.5:((en.g&&!_dp)?0.74+0.2*Math.sin(this.time.now*0.016):1));
-        rec.tag.setText((/^a\d+$/.test(en.id)?'':'👤 ')+en.n+(sn.lm?' '+(en.gh?'👻'+this._rvPips(en.ga&&en.ga.length>5?en.ga[5]:-1):'❤'.repeat(Math.max(0,en.lv||0))):'')+(!en.gh&&en.h>=70?' 🎯':'')+(en.sk?' 🍶黏住':'')+(this._myNem&&!en.gh&&en.id!==myId&&en.n===this._myNem?' ⚔仇人':''));
+        rec.tag.setText((/^a\d+$/.test(en.id)?'':'👤 ')+en.n+(sn.lm?' '+(en.gh?'👻'+this._rvPips(en.ga&&en.ga.length>5?en.ga[5]:-1):'❤'.repeat(Math.max(0,en.lv||0))):'')+(!en.gh&&en.h>=70?' 🎯':'')+(en.sk?' 🍶黏住':'')+(this._myNem&&!en.gh&&en.id!==myId&&en.n===this._myNem?' ⚔仇人':'')+(sn.bt&&sn.bt[en.n]&&!en.gh?' 💰'+sn.bt[en.n]:''));
         rec.tag.setPosition(rec.x,rec.y-(en.id===sn.cr?66:54)); if(en.pp) this._drawPepAura(g,rec.x,rec.y); if(en.ab&&!en.gh) this._skAura(g,en.ab,rec.x,rec.y); this._applyFlash(rec.sp,rec.anim,dt); this._netFoil(g,en,rec.x,rec.y,false); }
       else this._netFoil(g,en,rec.x,rec.y,false);
     });
@@ -7085,7 +7100,7 @@ class GameScene extends Phaser.Scene {
     const SEG=[
       ['撞中',0x3987e5,'#ffffff',b=>b.hitPts||0,'撞中 +'+(_lm?'0.5':'1')],
       ['擊落',0xd95926,'#ffffff',b=>(b.ko||0)*3,'擊落 +3'],
-      [b=>(b.tgt?'🎯':'')+(b.rev?'⚔':'')+(b.crn?'👑':''),0x199e70,'#0d0703',b=>((b.tgt||0)+(b.rev||0)+(b.crn||0))*2,_lm?'🎯⚔👑 加分 +2':'👑 擊落第一名 +2'],
+      [b=>(b.tgt?'🎯':'')+(b.rev?'⚔':'')+(b.crn?(BBQ_LAB.has('bounty')?'💰':'👑'):''),0x199e70,'#0d0703',b=>((b.tgt||0)+(b.rev||0)+(b.crn||0))*2,_lm?'🎯⚔👑 加分 +2':'👑 擊落第一名 +2'],
       ['⚡',0xc98500,'#0d0703',b=>b.dbl||0,'⚡ 最後 10 秒 ×2'],
       [b=>(b.ast?'🍶':'')+((b.gh||b.gko)?'👻':''),0xd55181,'#ffffff',b=>(b.ast||0)+(b.gh||0)*0.5+(b.gko||0),'🍶 助攻・👻 鬼魂'],
       ['存活',0x008300,'#ffffff',b=>b.surv||0,'存活 +3']];
@@ -7107,7 +7122,7 @@ class GameScene extends Phaser.Scene {
       if(b.dbl) parts.push('⚡ 加倍 +'+fmt(b.dbl));
       if(b.surv) parts.push('存活 +'+b.surv);
       if(parts.length>5){ parts.length=0; const a=(l,v)=>{ if(v) parts.push(l+' +'+fmt(v)); }; // 項目多：只寫每項拿幾分，才塞得下
-        a('撞中',b.hitPts); a('擊落',(b.ko||0)*3); a('🎯',(b.tgt||0)*2); a('⚔',(b.rev||0)*2); a('👑',(b.crn||0)*2); a('🍶',b.ast); a('👻',(b.gh||0)*0.5+(b.gko||0)); a('⚡加倍',b.dbl); a('存活',b.surv);
+        a('撞中',b.hitPts); a('擊落',(b.ko||0)*3); a('🎯',(b.tgt||0)*2); a('⚔',(b.rev||0)*2); a(BBQ_LAB.has('bounty')?'💰':'👑',(b.crn||0)*2); a('🍶',b.ast); a('👻',(b.gh||0)*0.5+(b.gko||0)); a('⚡加倍',b.dbl); a('存活',b.surv);
         return parts.join('　')+'　=　'+fmt(r.score); }
       return parts.length?parts.join('　+　')+'　=　'+fmt(r.score):'沒有得分'; };
     // 連線：這個房間打到第幾局、每個人累計贏幾局（🏆×N）
@@ -10343,7 +10358,7 @@ class GameScene extends Phaser.Scene {
     try{
       if(this._koZ||this.ultCinema||this.ultState) return;
       const v=vic==='P'?this.p:(this.enemies||[]).find(e=>e.label===vic); if(!v) return;
-      const me=who===null, msg={rev:'⚔ 復仇成功！',crn:'👑 拉下第一名！',tgt:'🎯 擊落！',dbl:'⚡ 擊落 ×2！'}[kind];
+      const me=who===null, msg={rev:'⚔ 復仇成功！',crn:'👑 拉下第一名！',tgt:'🎯 擊落！',dbl:'⚡ 擊落 ×2！',bty:'💰 拿下懸賞！'}[kind];
       const now=this.time.now;
       this._koZ={t0:now,dur:520,n:1,zm:0.04,mini:1,ox:(v.x-W/2)*0.18,oy:(v.y-H/2)*0.18,cx:0,cy:0,wt0:now,slowEnd:0,
         txt:this.add.text(W/2,H*0.3,me?msg:'被'+(who&&who.label?who.label:'')+'擊落',{fontSize:'36px',color:me?'#fff4c8':'#e8eef4',fontFamily:"'Huninn','Microsoft JhengHei',sans-serif",fontStyle:'bold',stroke:'#3a1606',strokeThickness:8}).setOrigin(0.5).setDepth(91).setScrollFactor(0)};
