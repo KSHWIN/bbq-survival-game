@@ -1337,6 +1337,7 @@ const BBQ_T=Object.assign({},BBQ_T_DEF); window.BBQ_T=BBQ_T; window.BBQ_T_DEF=BB
 const BBQ_SZ=(()=>{ try{ const v=parseFloat(new URLSearchParams(location.search).get('sz')); return (v>=0.5&&v<=1.5)?v:1; }catch(e){ return 1; } })(); window.BBQ_SZ=BBQ_SZ;
 // night-lab 試玩開關：網址加 ?lab=combo,clash,push,mapev（沒加就跟原本一模一樣）。連線時看房主的網址（規則都在房主算）
 const BBQ_LAB=(()=>{ try{ return new Set((new URLSearchParams(location.search).get('lab')||'').split(',').map(x=>x.trim()).filter(Boolean)); }catch(e){ return new Set(); } })(); window.BBQ_LAB=BBQ_LAB;
+if(BBQ_LAB.has('push')) BBQ_T.hkB=0.75; // night-lab F：開場也推得動（原本 0.55）
 if(BBQ_SZ!==1){ BBQ_T_DEF.hitR=Math.round(48*BBQ_SZ); BBQ_T.hitR=BBQ_T_DEF.hitR; }
 // 復活 = 食材從上面掉回烤盤：出局後等 wait 秒（落點有光柱）→ fall 秒掉下來 → 落地後站穩 hold 秒（不能動、無敵、不加熱）→ 可以動了才開始無敵倒數（BBQ_T.inv）
 // _dropT = 還剩幾秒才能動（wait + fall + hold 一路倒數到 0）
