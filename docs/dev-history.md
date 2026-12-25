@@ -450,6 +450,7 @@
 還沒測：真人手感；B 小特寫只有房主／單人看得到（加入的人沒有）；懸賞的加入者名牌只看程式沒跑雙視窗；F 在連線時客戶端預測用自己的 hkB（房主有開、客戶端沒開會有一點位置修正）。
 測試檔都在 bbqtools：`nl_common.js`、`nlA/B/E/F/I/BT/BT2.js`、`mpnem.js`、`mpnem_lab.js`、`sim_lab.js`、`sim_rp_lab.js`；補丁 `fb/na1 nh1 nb1 ni1 ne1 nd1 nf1 nfix1 no1 nbt1 nbt2.py`。
 注意：`sim_rp_lab.js` 兩個同時跑會讓瀏覽器當掉；改 index.html 不要用 `sed -i`（會變 LF）。
+每局重設：Game scene 物件會重複使用，`_stk`（懸賞）、`_rvMerged`（帳本）、`_skFxT`（技能星星節流）都在開局那行（`this._nem={}; this._koPair={};` 後面）清掉；漏清的話懸賞會帶到下一局、帳本第二局起不累加。`nlFull.js`：開關全開、真實時間打完 lv3／lv4 兩局沒有錯誤。
 
 ## 遊戲啟動 / 關閉邏輯
 - `gameInstance` 是全域變數，管理單一 Phaser 實例
