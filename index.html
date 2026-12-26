@@ -3067,7 +3067,7 @@ class GameScene extends Phaser.Scene {
   init(data){ this.charData=data.char||this.charData||CHARS[0]; this.levelData=data.level||this.levelData||LEVELS[0]; this.enemyCnt=data.enemyCnt??2; this.aiLv=bbqAiLvOf(data); BBQ_AI.cur=Object.assign({},BBQ_AI.lv[this.aiLv]); this.aiDiff=BBQ_AI.cur.tier; this.itemRate=data.itemRate??1; this.humans=data.humans||[]; this.aiKeys=data.aiKeys||null;
     this.netRole=(data.multiplay&&window.MP&&window.MP.enabled&&window.MP.socket)?(window.MP.isHost?'host':'client'):null; // 房主當裁判
     if(this.netRole==='client') this.enemyCnt=0; // 客戶端不自己跑 AI，只顯示房主送來的戰場
-     this.aiStyle=data.aiStyle||null; this.heatMode=data.heatMode||(()=>{ try{ return localStorage.getItem('bbq_heatmode')||'fire'; }catch(e){ return 'fire'; } })(); this.multiplay=data.multiplay||false; this.practice=!!data.practice&&!this.multiplay; this.syncTimer=0; this.gameMode=data.gameMode||'individual'; this.playerTeam=data.playerTeam||'none'; this.aiTeams=(data.teams||[]).reduce((m,t)=>{m[t.id]=t.team||'none';return m;},{}); this._teamLabels=null; }
+     this.aiStyle=data.aiStyle||null; this.heatMode=data.heatMode||(()=>{ try{ return localStorage.getItem('bbq_heatmode')||'fire'; }catch(e){ return 'fire'; } })(); this.multiplay=data.multiplay||false; this.practice=!!data.practice&&!this.multiplay; this.syncTimer=0; this.gameMode=data.gameMode||'individual'; this.playerTeam=data.playerTeam||'none'; this.aiTeams=(data.teams||[]).reduce((m,t)=>{m[t.id]=t.team||'none';return m;},{}); this._teamLabels=null; this._initData=data||{}; }
 
   create(){
     bbqFitCam(this);
@@ -3075,6 +3075,8 @@ class GameScene extends Phaser.Scene {
     this.heat=0; this._heatLog={}; this.alive=true; this.pushCD=0; this.timeLeft=Math.round(this.levelData.timer*BBQ_T.timeMul);
     this.lastDir={x:1,y:0}; this.firePhase=0; this.pushWas=false; this.wobbleTween=null; this.dashState=null; this.dashTrail=[];
     this.fx=bbqFx(); // 場地效果開關
+    this._rounds=BBQ_LAB.has('rounds')&&!(this._initData&&(this._initData.practice||this._initData.multiplay)); this._sudden=false; this._rndLine=''; this._rndFinal=false; // 圓桌：搶 2 勝短回合（試玩開關）
+    if(this._rounds){ this.fx=Object.assign({},this.fx,{respawn:false}); this.timeLeft=30; if(!(this._initData&&this._initData._rnd)||!window._bbqRnd) window._bbqRnd={n:1,wins:{},lv:Math.max(0,LEVELS.indexOf(this.levelData))}; }
     // 練習場：沒有火 / 道具 / 隨機事件 / 待著會熟，只留撞人的規則；大絕開局就滿
     bbqPrDrop(this.practice);
     if(this.practice) this.fx=Object.assign({},this.fx,{fire:false,oilFire:false,items:false,soy:false,lemon:false,skewer:false,iceDrop:false,flare:false,holes:false,shrink:false,tilt:false,fork:false,
@@ -3257,6 +3259,7 @@ class GameScene extends Phaser.Scene {
       activeEffects:{foil:0,garlic:0,sauceCharge:0,iceBoost:0,pepBoost:0,slip:0},
       slipLastVx:0, slipLastVy:0, iceLastX:0, iceLastY:0,
     }; });
+    if(this._rounds){ this.heat=30; this.enemies.forEach(e=>{ e.heat=30; }); } // 短回合：開場熟度 30%
     if(this._grudge){ const g0=this.enemies.find(x=>!x.remote); if(g0){ g0._grudgeAI=true; g0.label='👻'+g0.label; } } // 記仇鬼
     this.enemySprites=this.enemies.map(e=>
       this.textures.exists(e.img) ? this.add.image(e.x,e.y,e.img).setScale(ES*_wScale(e.weight)).setDepth(9) : null
@@ -3376,7 +3379,8 @@ class GameScene extends Phaser.Scene {
       if(this.timeLeft===20&&window.BBQMusic) BBQMusic.setIntensity(1); // 最後 20 秒：音樂加速
       if(this.timeLeft===20&&this.fx&&(this.fx.fire||this.heatMode!=='fire')){ this._fireMul=1.35;
         this._banner('🔥 火力全開！',this.heatMode==='crowd'?'最後 20 秒：熱區變大、更燙':this.heatMode==='ring'?'最後 20 秒：中間的高溫區變大了':'最後 20 秒：火變大、熄了很快又燒起來'); this._addTrauma(0.35); }
-      if(BBQ_T.x2T>0&&this.timeLeft===BBQ_T.x2T){ this._banner('⚡ 最後 '+BBQ_T.x2T+' 秒：分數加倍！','撞中、擊落通通 ×2 — 還來得及逆轉'); this.playSound('good'); }
+      if(this._rounds&&this.timeLeft===8){ this._sudden=true; this._banner('🔥 驟死！','最後 8 秒：大家都快熟了，一碰就飛'); this.playSound('good'); }
+      if(BBQ_T.x2T>0&&this.timeLeft===BBQ_T.x2T&&!this._rounds){ this._banner('⚡ 最後 '+BBQ_T.x2T+' 秒：分數加倍！','撞中、擊落通通 ×2 — 還來得及逆轉'); this.playSound('good'); }
       if(this.timeLeft<=0) this.endGame(!this._pOut,true);
     }});
     this._setupHelpUI(); // 操作說明卡 + 底部按鍵列 + 震動系統
@@ -3537,6 +3541,30 @@ class GameScene extends Phaser.Scene {
     this._fireSpr(phase);
   }
   // visual-v2：火焰貼圖（白色灰階，Phaser 上色）
+  // ── 搶 2 勝短回合（?lab=rounds）──
+  _rndHud(){
+    const R=window._bbqRnd; if(!R) return;
+    if(!this._rndTxt||!this._rndTxt.scene) this._rndTxt=this.add.text(593,this._clean?80:24,'',{fontSize:'15px',color:'#ffe066',fontFamily:'Huninn, "Microsoft JhengHei", sans-serif',fontStyle:'bold',stroke:'#2a1205',strokeThickness:4}).setOrigin(0.5).setDepth(40);
+    const me=R.wins['你']||0, top=Math.max(0,...Object.values(R.wins)), t='第 '+R.n+' 回合・先拿 2 勝　你 '+'★'.repeat(me)+'☆'.repeat(Math.max(0,2-me))+(top>me?'　（最多的人 '+'★'.repeat(top)+'）':'');
+    if(this._rndTxt.text!==t) this._rndTxt.setText(t);
+  }
+  _roundEnd(){
+    const R=window._bbqRnd||(window._bbqRnd={n:1,wins:{},lv:0});
+    const L=[{k:'你',alive:this.alive&&!this._pOut,score:this.score||0,heat:this.heat||0},...this.enemies.map(e=>({k:e.label,alive:!!e.alive,score:e.score||0,heat:e.heat||0}))];
+    const al=L.filter(r=>r.alive), pool=(al.length?al:L).slice().sort((a,b)=>(b.score-a.score)||(a.heat-b.heat)), w=pool[0].k;
+    R.wins[w]=(R.wins[w]||0)+1;
+    this._rndLine='第 '+R.n+' 回合 '+w+' 拿下　'+L.map(r=>r.k+(R.wins[r.k]?' '+'★'.repeat(R.wins[r.k]):'')).join('　');
+    if(R.wins[w]>=2||R.n>=5){ const best=Object.entries(R.wins).sort((a,b)=>b[1]-a[1])[0]; this._rndChamp=best[0]; this._rndFinal=true; window._bbqRnd=null; return false; }
+    R.n++; R.lv=(R.lv+1)%LEVELS.length;
+    const F='Huninn, "Microsoft JhengHei", sans-serif';
+    const dim=this.add.rectangle(W/2,H/2,W,H,0x140a04,0.6).setDepth(300).setScrollFactor(0);
+    const t1=this.add.text(W/2,H/2-30,(w==='你'?'🏆 你拿下第 '+(R.n-1)+' 回合！':w+' 拿下第 '+(R.n-1)+' 回合'),{fontSize:'38px',color:'#ffd23f',fontFamily:F,fontStyle:'bold',stroke:'#2a1205',strokeThickness:7}).setOrigin(0.5).setDepth(301).setScrollFactor(0);
+    const t2=this.add.text(W/2,H/2+22,L.map(r=>r.k+' '+('★'.repeat(R.wins[r.k]||0)||'—')).join('　　'),{fontSize:'20px',color:'#fff1d6',fontFamily:F,stroke:'#2a1205',strokeThickness:5}).setOrigin(0.5).setDepth(301).setScrollFactor(0);
+    const t3=this.add.text(W/2,H/2+62,'下一回合：'+LEVELS[R.lv].name,{fontSize:'17px',color:'#e8d4b4',fontFamily:F,stroke:'#2a1205',strokeThickness:4}).setOrigin(0.5).setDepth(301).setScrollFactor(0);
+    const d=Object.assign({},this._initData,{level:LEVELS[R.lv],aiKeys:this.enemies.filter(e=>!e.remote).map(e=>e.ck),enemyCnt:this.enemies.length,_rnd:true});
+    window.setTimeout(()=>{ try{ [dim,t1,t2,t3].forEach(o=>{ if(o&&o.scene) o.destroy(); }); if(this.sys&&this.scene&&this.sys.isActive()) this.scene.restart(d); }catch(err){ console.error('[round restart]',err); } },2600);
+    return true;
+  }
   // ── 扒邊緣救命（?lab=ledge）──
   _ledgeCanP(){ return this.alive&&!this._pOut&&!(this._dropT>0)&&!this._ledgeUsedP&&(this.heat||0)<100&&!inGrill(this.p.x,this.p.y); }
   _hangStart(e){
@@ -7315,6 +7343,7 @@ class GameScene extends Phaser.Scene {
 
   // 結算面板：標題、原因、本局統計、三個大按鈕（滑鼠或鍵盤都可以）
   _showResult(win,boardIn){
+    if(this._rounds&&!boardIn&&!this._resultShown&&!this._rndFinal){ if(this._roundEnd()){ this._resultShown=true; return; } } // 短回合：還沒有人 2 勝 → 下一回合
     if(this._resultShown) return; this._resultShown=true;
     if(!this.netRole&&!boardIn) this._rvMerge(); // night-lab I
     Object.keys(this._ems||{}).forEach(k=>{ const o=this._ems[k]; if(o&&o.c&&o.c.scene) o.c.destroy(); }); this._ems={};
@@ -7445,6 +7474,7 @@ class GameScene extends Phaser.Scene {
       });
     }
     { const rv=boardIn?(boardIn[0]&&boardIn[0].rv):this._rivalText(); // 冤家：互相擊落最多次的一對
+      if(this._rndLine) this.add.text(PX,PY+PH/2-(rv?188:164),(this._rndFinal&&this._rndChamp?'🏆 '+this._rndChamp+' 先拿 2 勝！　':'')+this._rndLine,{fontSize:'15px',color:'#ffe066',fontFamily:'Huninn, "Microsoft JhengHei", sans-serif',fontStyle:'bold'}).setOrigin(0.5).setDepth(D+1);
       if(this._grudge&&!this.netRole){ const g0=(this.enemies||[]).find(x=>x._grudgeAI); const n=g0&&this._koPair?(this._koPair[g0.label+'>P']||0):0;
         if(g0) this.add.text(PX,PY+PH/2-(rv?164:140),'👻 記仇鬼打飛你 '+n+' 次'+(n?'　下一局報仇！':''),{fontSize:'15px',color:'#c8b8ff',fontFamily:'Huninn, "Microsoft JhengHei", sans-serif',fontStyle:'bold'}).setOrigin(0.5).setDepth(D+1); }
       if(rv) this.add.text(PX,PY+PH/2-140,rv,{fontSize:'15px',color:'#ff9a8a',fontFamily:'Huninn, "Microsoft JhengHei", sans-serif',fontStyle:'bold'}).setOrigin(0.5).setDepth(D+1); }
@@ -7547,6 +7577,7 @@ class GameScene extends Phaser.Scene {
     if(!this.alive) return;
     if(this._phys){ try{ this._physStep(dt); }catch(err){ console.error('[phys]',err); } }
     if(this._ledge){ try{ this._ledgeStep(dt); }catch(err){ console.error('[ledge]',err); } }
+    if(this._rounds){ if(this._sudden){ if(!this._pOut) this.heat=Math.max(this.heat,80); this.enemies.forEach(e=>{ if(e.alive) e.heat=Math.max(e.heat||0,80); }); } this._rndHud(); }
     try{
 
     // 多人同步（20Hz）
