@@ -10514,6 +10514,17 @@ class GameScene extends Phaser.Scene {
     (this.firePts||[]).forEach(f=>{ if((f.state==='active'||f.state==='dying')&&(f.alpha||0)>0.05){
       const fl=0.82+0.18*Math.sin(t*9+(f.ph||0)); pool(f.x,f.y,(f.r||this.FIRE_R_BASE)*0.88,Math.min(1,f.alpha)*fl); } });
     if(this.heatMode==='crowd') (this.crowdZones||[]).forEach(z=>{ if(z.st==='hot') pool(z.x,z.y,z.r,0.8+0.2*Math.sin(t*8+z.x)); });
+    // visual-v2：熱浪＋油滴＋烤網反光
+    (this.firePts||[]).forEach((f,i)=>{ if(!((f.state==='active'||f.state==='dying')&&(f.alpha||0)>0.2)) return;
+      const R=(f.r||this.FIRE_R_BASE), a=Math.min(1,f.alpha), ph=f.ph||0;
+      for(let k=0;k<3;k++){ const u=(t*0.45+k/3+ph*0.2)%1, y0=f.y-R*0.9-u*R*1.4, w=R*(0.35+0.25*u); // 熱浪：往上飄、越高越淡越寬
+        g.lineStyle(2,0xffd9a0,0.16*(1-u)*a); g.beginPath();
+        for(let j=0;j<=8;j++){ const xx=f.x-w+j*(w*2/8), yy=y0+Math.sin(j*1.3+t*7+k*2+ph)*3; if(j) g.lineTo(xx,yy); else g.moveTo(xx,yy); } g.strokePath(); }
+      for(let k=0;k<3;k++){ const cyc=(t*0.9+k*0.37+ph*0.5)%1.6; if(cyc>0.35) continue; const u=cyc/0.35, an=k*2.1+ph+Math.floor((t*0.9+k*0.37+ph*0.5)/1.6)*1.3; // 油滴：滋一下跳起來
+        const ox=f.x+Math.cos(an)*R*1.05, oy=f.y+Math.sin(an)*R*0.55; g.fillStyle(0xfff2c0,0.85*(1-u)*a); g.fillCircle(ox+Math.cos(an)*u*8,oy-Math.sin(u*Math.PI)*10,2.2*(1-u)+0.8); }
+    });
+    if(typeof G!=='undefined'){ const cyc=(t%7)/7; if(cyc<0.22){ const u=cyc/0.22, sx=G.x-120+u*(G.w+240); // 烤網金屬反光：一道斜斜的亮帶掃過
+      for(let k=0;k<3;k++){ g.fillStyle(0xfff4dc,0.035-k*0.01); g.fillPoints([{x:sx-30-k*14,y:G.y},{x:sx+10+k*14,y:G.y},{x:sx-50+k*14,y:G.y+G.h},{x:sx-90-k*14,y:G.y+G.h}],true); } } }
   }
 
   // 火焰圈邊框畫在角色上面：站在火上也看得到；預告圈是虛線 + 倒數弧

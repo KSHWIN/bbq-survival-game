@@ -452,6 +452,15 @@
 注意：`sim_rp_lab.js` 兩個同時跑會讓瀏覽器當掉；改 index.html 不要用 `sed -i`（會變 LF）。
 每局重設：Game scene 物件會重複使用，`_stk`（懸賞）、`_rvMerged`（帳本）、`_skFxT`（技能星星節流）都在開局那行（`this._nem={}; this._koPair={};` 後面）清掉；漏清的話懸賞會帶到下一局、帳本第二局起不累加。`nlFull.js`：開關全開、真實時間打完 lv3／lv4 兩局沒有錯誤。
 
+## 畫面翻新 visual-v2（2026-12-26，分支 visual-v2，從 night-lab 分出，未合併）
+
+使用者要「火焰質感、道具質感、角色被停下來要有表情變化、一樣美式風格把細節補滿」。全部程式畫（沒用付費生圖），只動畫面、不抽 Math.random，固定種子 hash 每步都一樣。
+- ① 火焰（`_flameTex` 建 fxFlame／fxFlameCore／fxEmber 灰階貼圖、`_fireSpr` 物件池依 firePts 順序）：3 條外焰＋內焰＋ADD 焰心＋往上飄火星，底部炭塊（drawFires 的 graphics），預警時小火苗＋火星；依地圖 fireC1/C2 上色。舊多邊形只在貼圖失敗時畫。
+- ② 道具（`_itemDeco`，房主 mapItems 和客戶端 `_netItems` 共用）：掉落彈跳＋灰塵、漂浮＋影子縮放、金色底圈＋三顆繞圈光點＋定時星光，圖 36→42px。
+- ③ 表情（`_mood`，畫在 _poseLayer）：stun（玩家 activeEffects.stun／_lockUntil、AI stunTimer／enemyCC.stun／_lockUntil、客戶端 mv===1）→ 星星繞頭＋晃；被撞飛 → 汗珠噴；熟度 ≥70 汗滴、≥90 蒸氣；stillT≥1.2 → 青筋＋「!」。拿掉重複的 😰😱；🎯 快熟圈改暖橘 0xff9a2a。
+- ④ 烤盤（`_fireGlow` 裡）：火上熱浪線、火旁油滴跳、每 7 秒烤網斜向反光。
+測試：nlV2.js（道具）、nlV3.js（表情）、uishots.js 截圖；verify.sh（ALL_BLOCKS_OK＋HASH_SAME）。
+
 ## 遊戲啟動 / 關閉邏輯
 - `gameInstance` 是全域變數，管理單一 Phaser 實例
 - `createGame()` 在建新實例之前會先 destroy 舊的
