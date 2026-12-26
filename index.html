@@ -3183,6 +3183,7 @@ class GameScene extends Phaser.Scene {
     }
     this.drawGrill();
     // pui2：四周微暗（讓視線集中在烤盤中間）＋ 火焰圈的暖光圖層。都在遊戲圖層和 HUD 下面
+    try{ this._flameTex(); }catch(err){ console.error('[flameTex]',err); }
     try{ if(!this.textures.exists('bbqVig')){ const ct=this.textures.createCanvas('bbqVig',W,H), cx=ct.getContext();
         const gr=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.36,W/2,H/2,Math.hypot(W,H)*0.56);
         gr.addColorStop(0,'rgba(20,8,2,0)'); gr.addColorStop(0.65,'rgba(20,8,2,0.22)'); gr.addColorStop(1,'rgba(14,5,1,0.55)');
@@ -3492,17 +3493,60 @@ class GameScene extends Phaser.Scene {
       const HR=R*0.88;
       g.fillStyle(fc1,0.16*alpha); g.fillCircle(f.x,f.y,HR);
       g.lineStyle(2,fc2,0.45*alpha); g.strokeCircle(f.x,f.y,HR);
-      // ② 火焰本體：縮矮（不再蓋住角色），保留搖擺
-      const FS=0.72;
-      g.fillStyle(fc1,0.90*alpha);
-      g.fillPoints(this._flamePoly(f.x,f.y,R,sway,FS),true);
-      g.fillStyle(fc1,0.55*alpha);
-      g.fillPoints(this._flamePoly(f.x-R*0.22,f.y+R*0.05,R,sway2,FS*0.66),true);
-      g.fillStyle(fc2,0.92*alpha);
-      g.fillPoints(this._flamePoly(f.x,f.y,R,sway*0.35,FS*0.56),true);
-      g.fillStyle(0xffffcc,0.55*alpha);
-      g.fillEllipse(f.x,f.y-R*0.06,R*0.40,R*0.24);
+      // ② 火焰本體：貼圖火舌（_fireSpr）；這裡只畫底部炭塊（暗色塊＋一閃一閃的紅裂紋）
+      if(this._flameOk){ for(let k=0;k<6;k++){ const a=k*1.047+(f.ph||0), d=R*(k%2?0.34:0.2), cx=f.x+Math.cos(a)*d, cy=f.y+R*0.1+Math.sin(a)*d*0.45, w=R*(0.2+(k%3)*0.05);
+          g.fillStyle(0x24160f,0.9*alpha); g.fillEllipse(cx,cy,w,w*0.62);
+          const hot=0.45+0.55*Math.abs(Math.sin(phase*2.4+k*1.9+(f.ph||0))); g.fillStyle(fc2,0.55*alpha*hot); g.fillEllipse(cx,cy-1,w*0.5,w*0.24); } }
+      else { const FS=0.72; g.fillStyle(fc1,0.90*alpha); g.fillPoints(this._flamePoly(f.x,f.y,R,sway,FS),true); g.fillStyle(fc2,0.92*alpha); g.fillPoints(this._flamePoly(f.x,f.y,R,sway*0.35,FS*0.56),true); }
     });
+    this._fireSpr(phase);
+  }
+  // visual-v2：火焰貼圖（白色灰階，Phaser 上色）
+  _flameTex(){
+    if(this.textures.exists('fxFlame')){ this._flameOk=true; return; }
+    const mk=(key,w,h,draw)=>{ const t=this.textures.createCanvas(key,w,h); if(!t) return false; const c=t.getContext(); draw(c,w,h); t.refresh(); return true; };
+    const tongue=(c,w,h,core)=>{ // 水滴形火舌：底部圓、頂端尖、兩側 S 形；柔邊用 blur
+      c.filter='blur('+(core?2:3)+'px)';
+      const gr=c.createLinearGradient(0,h,0,0); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(0.45,'rgba(255,255,255,0.95)'); gr.addColorStop(0.8,'rgba(255,255,255,0.55)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+      c.fillStyle=gr; c.beginPath(); const cx=w/2, by=h*0.86, r=w*0.36;
+      c.moveTo(cx,h*0.04); c.bezierCurveTo(cx+r*0.25,h*0.3,cx+r*1.25,h*0.5,cx+r,by-r*0.2); c.arc(cx,by-r*0.2,r,0,Math.PI,false); c.bezierCurveTo(cx-r*1.25,h*0.5,cx-r*0.25,h*0.3,cx,h*0.04); c.fill();
+      if(!core){ c.globalCompositeOperation='destination-out'; c.filter='blur(4px)'; c.fillStyle='rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(cx,h*0.6,r*0.45,h*0.2,0,0,7); c.fill(); } // 中間稍微透：外焰有層次
+    };
+    const a=mk('fxFlame',72,112,(c,w,h)=>tongue(c,w,h,false));
+    const b=mk('fxFlameCore',44,72,(c,w,h)=>tongue(c,w,h,true));
+    const d=mk('fxEmber',16,16,(c,w,h)=>{ const gr=c.createRadialGradient(8,8,0,8,8,8); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(0.4,'rgba(255,255,255,0.7)'); gr.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=gr; c.fillRect(0,0,16,16); });
+    this._flameOk=!!(a&&b&&d);
+  }
+  // visual-v2：每團火 3 條外焰＋1 條內焰＋焰心＋5 顆火星；依 firePts 的順序用物件池
+  _fireSpr(phase){
+    if(!this._flameOk) return;
+    const P=this._fpool||(this._fpool=[]), pts=this.firePts||[]; let n=0;
+    const mkI=(key,dep,add)=>{ const im=this.add.image(0,0,key).setDepth(dep); if(add) im.setBlendMode(Phaser.BlendModes.ADD); return im; };
+    pts.forEach((f,i)=>{
+      const act=(f.state==='active'||f.state==='dying')&&(f.alpha||0)>0.01, warn=f.state==='warning'&&!f.collision;
+      let p=P[i]; if(!p){ p=P[i]={t:[0,1,2].map(()=>mkI('fxFlame',1.2,false).setOrigin(0.5,0.9)),m:mkI('fxFlame',1.3,false).setOrigin(0.5,0.9),c:mkI('fxFlameCore',1.4,true).setOrigin(0.5,0.9),e:[0,1,2,3,4].map(()=>mkI('fxEmber',1.5,true))}; }
+      const all=[...p.t,p.m,p.c,...p.e]; if(!p.t[0].scene){ P[i]=null; return; }
+      if(!act&&!warn){ all.forEach(o=>o.setVisible(false)); return; }
+      n=Math.max(n,i+1);
+      const fc1=f.collision?0x00ccaa:((this.levelData&&this.levelData.fireC1)||0xff4400), fc2=f.collision?0x44ffdd:((this.levelData&&this.levelData.fireC2)||0xff9900);
+      const ph=f.ph||0, sp=f.spd||1;
+      if(warn){ // 預警：地上冒小火苗＋火星，越接近起火越大
+        const k=0.35+0.25*Math.abs(Math.sin(phase*6+ph));
+        p.t.forEach(o=>o.setVisible(false)); p.m.setVisible(false);
+        p.c.setVisible(true).setPosition(f.tx,f.ty+6).setTint(fc2).setAlpha(0.55).setScale(0.45*k,0.55*k);
+        p.e.forEach((o,k2)=>{ const u=(phase*0.5*sp+k2/5+ph)%1; o.setVisible(true).setPosition(f.tx+Math.sin(u*7+k2*2)*14,f.ty-u*30).setTint(fc2).setAlpha((1-u)*0.6).setScale(0.35); });
+        return;
+      }
+      const al=Math.min(1,f.alpha||0), R=f.r||this.FIRE_R_BASE, S=R/46;
+      const offs=[[-0.34,0.92,0],[0.34,0.88,2.1],[0,1.08,4.2]];
+      p.t.forEach((o,k2)=>{ const [dx,hs,po]=offs[k2], fl=0.78+0.22*Math.sin(phase*sp*3.1+po+ph)+0.08*Math.sin(phase*sp*7.3+po*1.7);
+        o.setVisible(true).setPosition(f.x+dx*R*0.55+Math.sin(phase*sp*1.6+po)*R*0.08,f.y+R*0.18).setTint(fc1).setAlpha(0.88*al).setScale(S*0.78*(1-Math.abs(dx)*0.3),S*1.05*hs*fl).setRotation(Math.sin(phase*sp*1.3+po)*0.12+dx*0.25); });
+      const flm=0.85+0.15*Math.sin(phase*sp*4.2+ph+1);
+      p.m.setVisible(true).setPosition(f.x+Math.sin(phase*sp*2+ph)*R*0.05,f.y+R*0.16).setTint(fc2).setAlpha(0.95*al).setScale(S*0.52,S*0.78*flm).setRotation(Math.sin(phase*sp*1.7+ph)*0.08);
+      p.c.setVisible(true).setPosition(f.x,f.y+R*0.14).setTint(0xfff4cc).setAlpha(0.85*al).setScale(S*0.6,S*0.62*flm);
+      p.e.forEach((o,k2)=>{ const u=(phase*0.42*sp+k2/5+ph*0.37)%1; o.setVisible(true).setPosition(f.x+Math.sin(u*6.3+k2*1.9+ph)*R*0.38,f.y-R*0.15-u*R*1.7).setTint(k2%2?fc2:0xffe9a0).setAlpha((1-u)*0.85*al).setScale(0.28+0.22*(1-u)); });
+    });
+    for(let i=n;i<P.length;i++){ const p=P[i]; if(p&&p.t[0].scene) [...p.t,p.m,p.c,...p.e].forEach(o=>o.setVisible(false)); }
   }
 
   onFire(x,y){
