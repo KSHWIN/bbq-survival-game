@@ -3216,6 +3216,7 @@ class GameScene extends Phaser.Scene {
     try{ this._flameTex(); }catch(err){ console.error('[flameTex]',err); }
     this._phys=BBQ_LAB.has('phys'); if(this._phys) this._physInstall(); // 物理手感（試玩開關）
     this._clean=BBQ_LAB.has('clean'); // 圓桌：畫面減法（試玩開關）
+    this._ledge=BBQ_LAB.has('ledge'); this._hangP=null; this._ledgePend=null; this._ledgeUsedP=false; // 圓桌：扒邊緣救命（試玩開關）
     try{ if(!this.textures.exists('bbqVig')){ const ct=this.textures.createCanvas('bbqVig',W,H), cx=ct.getContext();
         const gr=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.36,W/2,H/2,Math.hypot(W,H)*0.56);
         gr.addColorStop(0,'rgba(20,8,2,0)'); gr.addColorStop(0.65,'rgba(20,8,2,0.22)'); gr.addColorStop(1,'rgba(14,5,1,0.55)');
@@ -3534,6 +3535,54 @@ class GameScene extends Phaser.Scene {
     this._fireSpr(phase);
   }
   // visual-v2：火焰貼圖（白色灰階，Phaser 上色）
+  // ── 扒邊緣救命（?lab=ledge）──
+  _ledgeCanP(){ return this.alive&&!this._pOut&&!(this._dropT>0)&&!this._ledgeUsedP&&(this.heat||0)<100&&!inGrill(this.p.x,this.p.y); }
+  _hangStart(e){
+    const o=e||this.p, cx=G.x+G.w/2, cy=G.y+G.h/2; let [nx,ny]=[o.x-cx,o.y-cy]; const d=Math.hypot(nx,ny)||1; nx/=d; ny/=d;
+    let bx=o.x, by=o.y; for(let k=0;k<80&&!inGrill(bx,by);k++){ bx-=nx*4; by-=ny*4; } // 往中心找到烤盤邊
+    const px=bx+nx*8, py=by+ny*8, heat=e?(e.heat||0):(this.heat||0), dur=1.5-heat/100;
+    const h={t0:this.time.now,dur,left:dur,px,py,nx,ny,prog:0,keyPrev:false};
+    if(e){ e._hang=h; e._ledgeUsed=true; e._kv=null; this.tweens.killTweensOf(e); }
+    else { this._hangP=h; this._ledgeUsedP=true; if(this.p) this.p._kv=null; this.tweens.killTweensOf(this.p); this.showPop('🧗 扒住了！連按 '+this._ledgeKey(h).lbl+' 爬回來！'); }
+    o.x=px; o.y=py; this._addTrauma(0.3,0.7);
+  }
+  _ledgeKey(h){ // 往盤內是哪個方向鍵
+    const ix=-h.nx, iy=-h.ny;
+    if(Math.abs(ix)>=Math.abs(iy)) return ix>0?{k:'right',g:'ArrowRight',lbl:'→'}:{k:'left',g:'ArrowLeft',lbl:'←'};
+    return iy>0?{k:'down',g:'ArrowDown',lbl:'↓'}:{k:'up',g:'ArrowUp',lbl:'↑'};
+  }
+  _ledgeStep(dt){
+    const g=this._hangG&&this._hangG.scene?this._hangG:(this._hangG=this.add.graphics().setDepth(31)); g.clear();
+    const now=this.time.now;
+    const draw=(o,h,me)=>{ const sh=Math.sin(now*0.05)*2.5, x=o.x+sh, y=o.y; // 晃＋倒數圈＋（自己）方向提示
+      g.lineStyle(4,0x2a1205,0.6); g.strokeCircle(x,y-4,30); g.lineStyle(4,h.left/h.dur>0.35?0xffd23f:0xff9a3a,1); g.beginPath(); g.arc(x,y-4,30,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(0,h.left/h.dur),false); g.strokePath();
+      if(me){ g.fillStyle(0xc8ff5a,1); g.fillRect(x-26,y+30,52*h.prog,6); g.lineStyle(1.5,0x2a1205,1); g.strokeRect(x-26,y+30,52,6);
+        const ix=-h.nx, iy=-h.ny, ax=x+ix*46, ay=y+iy*46, pz=1+0.2*Math.sin(now*0.02); g.fillStyle(0xc8ff5a,0.95);
+        g.fillTriangle(ax+ix*14*pz,ay+iy*14*pz,ax-iy*10*pz,ay+ix*10*pz,ax+iy*10*pz,ay-ix*10*pz); } };
+    // 玩家
+    const h=this._hangP;
+    if(h){ const kicked=(this._pHitT||0)>h.t0+30&&this._pHitBy;
+      this.p.x=h.px; this.p.y=h.py; this.pv={x:0,y:0}; this.activeEffects.stun=Math.max(this.activeEffects.stun||0,0.05); this.heat=Math.min(100,this.heat+8*dt);
+      const K=this._ledgeKey(h), kd=!!((this.keys[K.k]&&this.keys[K.k].isDown)||GKEYS[K.g]); if(kd&&!h.keyPrev) h.prog+=0.34; // 連按 3 下爬回 h.keyPrev=kd;
+      if(this.playerSprite&&this.playerSprite.scene){ this.playerSprite.setVisible(true); this._animChar(this.playerSprite,this.pAnim,this.p.x,this.p.y,dt,{base:this.playerSprite.baseScale||0.26,heat:this.heat,stun:true,faceX:-h.nx}); } // 人在盤外時一般移動會提早 return，這裡自己畫
+      h.left-=dt; draw(this.p,h,true);
+      if(h.prog>=1&&!kicked){ this._hangP=null; this._ledgePend=null; this.activeEffects.stun=0; this.p.x=h.px-h.nx*40; this.p.y=h.py-h.ny*40; this._ghostT=Math.max(this._ghostT||0,0.6);
+        this._floatTxt(this.p.x,this.p.y-56,'🧗 爬回來了！','#c8ff5a',true); this._addTrauma(0.2); }
+      else if(kicked||h.left<=0||this.heat>=100){ this._hangP=null; this.activeEffects.stun=0; this._ledgeGo=true;
+        try{ const pend=this._ledgePend||[]; this._ledgePend=null;
+          if(kicked){ this._addScore(this._pHitBy,3,null,null,true,this.heat,false,'P'); this.subTxt.setText('扒在邊上被 '+this._pHitBy.label+' 補了一腳！'); }
+          else pend.forEach(a=>this._addScore(...a));
+          if(!this.subTxt.text) this.subTxt.setText('沒爬上來，掉下去了！'); this.endGame(false); } finally{ this._ledgeGo=false; } } }
+    // AI
+    const D=bbqAiV([0.55,0.95,1.35],this.aiDiff??1);
+    this.enemies.forEach((e,i)=>{ const hh=e._hang; if(!hh) return;
+      const kicked=(e._lastHitT||0)>hh.t0+30;
+      e.x=hh.px; e.y=hh.py; e.vx=0; e.vy=0; e.stunTimer=Math.max(e.stunTimer||0,0.05); e.heat=Math.min(100,(e.heat||0)+8*dt);
+      hh.left-=dt; if(Math.random()<dt*6) hh.prog+=D*0.18*(1-(e.heat||0)/130); draw(e,hh,false);
+      if(hh.prog>=1&&!kicked&&(e.heat||0)<100){ e._hang=null; e.stunTimer=0; e.x=hh.px-hh.nx*40; e.y=hh.py-hh.ny*40; this._floatTxt(e.x,e.y-50,'🧗 爬回來了','#e8f4d8'); }
+      else if(kicked||hh.left<=0||(e.heat||0)>=100){ e._hang=null; e.stunTimer=0; this._ledgeGo=true; try{ this.checkEnemyFall(e,i); } finally{ this._ledgeGo=false; } }
+    });
+  }
   // ── 物理手感（?lab=phys）──
   _physInstall(){
     const tw=this.tweens, sc=this; if(tw._physWrapped) return; tw._physWrapped=true;
@@ -4573,6 +4622,7 @@ class GameScene extends Phaser.Scene {
     return best||{x:G.x+G.w/2,y:G.y+G.h/2};
   }
   _respawnPlayer(){
+    this._ledgeUsedP=false; this._hangP=null; this._ledgePend=null;
     if(this._stk) this._stk.P=0; // night-lab：懸賞連殺歸零
     const reason=this.subTxt.text||'出局'; this.subTxt.setText('');
     this.tweens.killTweensOf(this.p);
@@ -4597,7 +4647,7 @@ class GameScene extends Phaser.Scene {
       this.tweens.add({targets:g,scaleX:0.2,scaleY:0.2,alpha:0,duration:400,onComplete:()=>{ if(g.scene) g.destroy(); }}); }catch(err){}
   }
   _respawnEnemy(e,i){
-    e._kv=null;
+    e._kv=null; e._ledgeUsed=false; e._hang=null;
     if(this._stk) this._stk[e.label]=0; // night-lab：懸賞連殺歸零
     const had=e._rsPos&&this._spotOk(e._rsPos), pos=had?e._rsPos:this._pickSafeSpot(); e._rsPos=pos; // 等的時候落點剛好破洞 / 剝落 → 換一個
     if(!had) this._respawnBeacon(0,0,pos.x,pos.y,BBQ_DROP.fall*1000+250,true);
@@ -4670,6 +4720,7 @@ class GameScene extends Phaser.Scene {
   // ══ 計分 ══════════════════════════════════════════════════
   // who = null 代表玩家，否則是 AI 物件；ko = 是否為擊落
   _addScore(who,n,x,y,ko,vh,raw,vic){
+    if(this._ledge&&ko&&vic==='P'&&!this._ledgeGo&&(this._hangP||this._ledgeCanP())){ const q=this._ledgePend=this._ledgePend||[]; if(!q.length) q.push([who,n,x,y,ko,vh,raw,vic]); return 0; } // 扒邊：先暫存（只留第一筆；人在盤外時每幀都會再判一次擊落）
     if(ko) this._koT=this.time.now;
     if(vic!==undefined&&vic!==null&&this._tmMate(who,vic)) return 0; // 隊伍制：撞 / 擊落隊友沒有分數、沒有獎勵
     if(who===null&&this._pOut) return; if(who&&who.isGhost) return; // 鬼魂不能得分
@@ -7124,6 +7175,8 @@ class GameScene extends Phaser.Scene {
 
   checkEnemyFall(e,i,natural,force){ // force：掉進洞（人還在烤盤範圍內）
     if(e._dropT>0) return; // 正在掉回烤盤
+    if(this._ledge&&e._hang&&!this._ledgeGo) return; // 扒邊中：由 _ledgeStep 決定掉不掉
+    if(this._ledge&&!this._ledgeGo&&!force&&e.alive&&!e.remote&&!e.isGhost&&!e._ledgeUsed&&(e.heat||0)<100&&!inGrill(e.x,e.y)){ this._hangStart(e); return; }
     if(force||!inGrill(e.x,e.y)){
       e.alive=false; e._fell=true;
       if(this.enemySprites[i]) this.enemySprites[i].setVisible(false);
@@ -7206,6 +7259,7 @@ class GameScene extends Phaser.Scene {
     if(this.netRole==='client'&&!this._netEnding) return; // 客戶端的勝負由房主決定
     if(this._pOut&&!final) return; // 鬼魂不會再出局
     if(this._dropT>0&&!final) return; // 正在掉回烤盤：還沒落地，不會出局
+    if(this._ledge&&!win&&!final&&!this._ledgeGo){ if(this._hangP) return; if(this._ledgeCanP()){ this._hangStart(null); return; } } // 扒邊緣
     if(win&&!final&&this.fx&&this.fx.respawn) return; // 三條命模式：只有時間到或剩一個人才結束
     if(!win&&this.alive&&!final) this._announcePlayerOut(); // 告訴玩家為什麼出局
     if(!win&&!final&&this.fx&&this.fx.respawn&&this.timeLeft>0&&this.alive){ this._respawnPlayer(); return; } // 三條命：還有命就回場
@@ -7484,6 +7538,7 @@ class GameScene extends Phaser.Scene {
     }
     if(!this.alive) return;
     if(this._phys){ try{ this._physStep(dt); }catch(err){ console.error('[phys]',err); } }
+    if(this._ledge){ try{ this._ledgeStep(dt); }catch(err){ console.error('[ledge]',err); } }
     try{
 
     // 多人同步（20Hz）
