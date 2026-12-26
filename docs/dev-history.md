@@ -463,6 +463,15 @@
 - ⑤ 表情換圖：30 張（10 角色 × dizzy／hot／angry，draw 技能 low 改原圖、tools/cutout.py 300px、轉 WebP 共約 760KB）嵌進 IMG `char_<key>_<mood>`；_animChar 依 stun／knock 或 heat≥90／still≥1.2 換 texture（st.baseKey 記原圖，換圖間隔 0.25 秒）。原始生圖在 assets/generated/faces（不提交），規則在那裡的 style_guide.md。花費約 NT$9。
 - 物理手感 `?lab=phys`（使用者試過手感試驗場說 ② 可以）：`_physInstall` 攔截角色擊退 tween（有 x/y＋onComplete、沒有 onUpdate、≤420ms）→ `_physKnock` 改成 `_kv` 速度（滑行距離＝原擊退距離，摩擦 K=3.6），`_physStep` 每步積分＋撞球連鎖（係數 0.6，功勞給原出手者，🎱）；離開烤盤或停下才叫原本的 onComplete；AI 被撞飛中不能自己走（不然會抵銷，擊落掉到 3.3）；玩家加減速 26/18→12/9。模擬 48 局玩家擊落 4.81→4.46、首殺 11.8→11.7 秒。測試 nlPH.js。
 
+## 圓桌第二場的前四項（2026-12-26，分支 visual-v2，都是開關）
+
+圓桌（Claude Opus 5.6／Gemini／GLM／Nemotron）共識順序：畫面減法 → 扒邊緣 → 記仇鬼 → 搶 2 勝；蓄力撞等使用者重玩試驗場 ③ 再決定（沒做）。報告 D:/AI圓桌/紀錄/2026-12-26_烤肉遊戲（網頁推擠…/報告.html。
+- `?lab=clean`：`_cleanTop()` 上方頭像列取代右上排行（只房主／單人；客戶端照舊）；左上木牌藏分數／熱源說明／第二列；`_drawOverheadHUD` 只留熟度條；頭下愛心、玩家增益小圖藏；`_floatTxt` 一般飄字不出（留擊落／COMBO／連環／復仇／懸賞／逆轉）；擊落 0.7 秒火焰光暈 ×0.4（用 _koT）；`_mood` 只留星星和 ≥90 蒸氣；`_fireGlow` 不畫熱浪油滴反光；底部按鍵列 6 秒淡出。
+- `?lab=ledge`：`checkEnemyFall` 開頭攔 → `_hangStart`；玩家：`_addScore` 對 'P' 的擊落先暫存（**只留第一筆**：人在盤外時每幀都會再判一次擊落，曾經暫存上百筆→對手 125 分），`endGame` 攔下；`_ledgeStep`：釘在盤外 8px、熟度 +8%/秒、玩家連按往內方向鍵 3 下（`_ledgeKey`）、AI 依難度機率爬；被撞（_pHitT／_lastHitT 晚於開始）立刻掉算補腳的人；時間到補發暫存分數。人在盤外時一般移動會提早 return，所以 `_ledgeStep` 自己呼叫 `_animChar` 畫玩家。遠端真人不扒。測試 nlLD.js。
+- `?lab=grudge`：第一隻 AI `_grudgeAI`、label 前面加 👻；目標段讀 `_lastHitBy` 鎖 8 秒（被擊落時 `_respawnEnemy` 把開始時間延到落地後）；鎖定時衝撞改成先 `_stompT=0.5`（站住、發抖、大青筋＋灰塵，`o.stomp`）；結算一行「記仇鬼打飛你 N 次」（_koPair）。測試 nlGR.js。
+- `?lab=rounds`（單人）：fx.respawn=false、timeLeft 30、開場熟度 30、8 秒驟死（熟度下限 80、不出 ×2 橫幅）；`_showResult` 開頭 `_roundEnd()` 判回合勝者（活著的→分數→熟度低），`window._bbqRnd` 記星數，沒人 2 勝就秀橫幅 2.6 秒後 `scene.restart`（同 aiKeys、下一張地圖、`_rnd:true`）；2 勝（或第 5 回合）才出結算＋星數那行；`_rndHud` 顯示回合和你的星。init 存 `this._initData`。測試 nlRD.js。
+- 注意：這天測試環境漂移，連 master 原版的固定種子 hash 都從 33828… 變成 51101…（各版本一起變），基準已重取。
+
 ## 遊戲啟動 / 關閉邏輯
 - `gameInstance` 是全域變數，管理單一 Phaser 實例
 - `createGame()` 在建新實例之前會先 destroy 舊的
