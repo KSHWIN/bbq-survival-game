@@ -460,6 +460,8 @@
 - ③ 表情（`_mood`，畫在 _poseLayer）：stun（玩家 activeEffects.stun／_lockUntil、AI stunTimer／enemyCC.stun／_lockUntil、客戶端 mv===1）→ 星星繞頭＋晃；被撞飛 → 汗珠噴；熟度 ≥70 汗滴、≥90 蒸氣；stillT≥1.2 → 青筋＋「!」。拿掉重複的 😰😱；🎯 快熟圈改暖橘 0xff9a2a。
 - ④ 烤盤（`_fireGlow` 裡）：火上熱浪線、火旁油滴跳、每 7 秒烤網斜向反光。
 測試：nlV2.js（道具）、nlV3.js（表情）、uishots.js 截圖；verify.sh（ALL_BLOCKS_OK＋HASH_SAME）。
+- ⑤ 表情換圖：30 張（10 角色 × dizzy／hot／angry，draw 技能 low 改原圖、tools/cutout.py 300px、轉 WebP 共約 760KB）嵌進 IMG `char_<key>_<mood>`；_animChar 依 stun／knock 或 heat≥90／still≥1.2 換 texture（st.baseKey 記原圖，換圖間隔 0.25 秒）。原始生圖在 assets/generated/faces（不提交），規則在那裡的 style_guide.md。花費約 NT$9。
+- 物理手感 `?lab=phys`（使用者試過手感試驗場說 ② 可以）：`_physInstall` 攔截角色擊退 tween（有 x/y＋onComplete、沒有 onUpdate、≤420ms）→ `_physKnock` 改成 `_kv` 速度（滑行距離＝原擊退距離，摩擦 K=3.6），`_physStep` 每步積分＋撞球連鎖（係數 0.6，功勞給原出手者，🎱）；離開烤盤或停下才叫原本的 onComplete；AI 被撞飛中不能自己走（不然會抵銷，擊落掉到 3.3）；玩家加減速 26/18→12/9。模擬 48 局玩家擊落 4.81→4.46、首殺 11.8→11.7 秒。測試 nlPH.js。
 
 ## 遊戲啟動 / 關閉邏輯
 - `gameInstance` 是全域變數，管理單一 Phaser 實例
