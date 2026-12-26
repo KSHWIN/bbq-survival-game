@@ -3215,6 +3215,7 @@ class GameScene extends Phaser.Scene {
     // pui2：四周微暗（讓視線集中在烤盤中間）＋ 火焰圈的暖光圖層。都在遊戲圖層和 HUD 下面
     try{ this._flameTex(); }catch(err){ console.error('[flameTex]',err); }
     this._phys=BBQ_LAB.has('phys'); if(this._phys) this._physInstall(); // 物理手感（試玩開關）
+    this._clean=BBQ_LAB.has('clean'); // 圓桌：畫面減法（試玩開關）
     try{ if(!this.textures.exists('bbqVig')){ const ct=this.textures.createCanvas('bbqVig',W,H), cx=ct.getContext();
         const gr=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.36,W/2,H/2,Math.hypot(W,H)*0.56);
         gr.addColorStop(0,'rgba(20,8,2,0)'); gr.addColorStop(0.65,'rgba(20,8,2,0.22)'); gr.addColorStop(1,'rgba(14,5,1,0.55)');
@@ -3615,7 +3616,7 @@ class GameScene extends Phaser.Scene {
         p.e.forEach((o,k2)=>{ const u=(phase*0.5*sp+k2/5+ph)%1; o.setVisible(true).setPosition(f.tx+Math.sin(u*7+k2*2)*14,f.ty-u*30).setTint(fc2).setAlpha((1-u)*0.6).setScale(0.35); });
         return;
       }
-      const al=Math.min(1,f.alpha||0), R=f.r||this.FIRE_R_BASE, S=R/46;
+      const al=Math.min(1,f.alpha||0)*((this._clean&&this.time.now-(this._koT||-1e9)<700)?0.4:1), R=f.r||this.FIRE_R_BASE, S=R/46; // 畫面減法：擊落瞬間調暗
       const offs=[[-0.34,0.92,0],[0.34,0.88,2.1],[0,1.08,4.2]];
       p.t.forEach((o,k2)=>{ const [dx,hs,po]=offs[k2], fl=0.78+0.22*Math.sin(phase*sp*3.1+po+ph)+0.08*Math.sin(phase*sp*7.3+po*1.7);
         o.setVisible(true).setPosition(f.x+dx*R*0.55+Math.sin(phase*sp*1.6+po)*R*0.08,f.y+R*0.18).setTint(fc1).setAlpha(0.88*al).setScale(S*0.78*(1-Math.abs(dx)*0.3),S*1.05*hs*fl).setRotation(Math.sin(phase*sp*1.3+po)*0.12+dx*0.25); });
@@ -3645,6 +3646,7 @@ class GameScene extends Phaser.Scene {
     else { to.heat=Math.min(100,(to.heat||0)+A); if(from===null) this._floatTxt(to.x,to.y-46,'+'+A+'% 🔥','#ff7a4a'); }
   }
   _floatTxt(x,y,str,col,big){
+    if(this._clean&&!big&&!/擊落|COMBO|連環|復仇|懸賞|逆轉/.test(String(str))) return; // 畫面減法：一般飄字不出
     try{
       const t=this.add.text(x,y,str,{fontSize:(big?22:17)+'px',color:col,fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000000',strokeThickness:5}).setOrigin(0.5).setDepth(62);
       t.setScale(0.6);
@@ -4515,7 +4517,7 @@ class GameScene extends Phaser.Scene {
         T.bt.setVisible(_bs>=2&&en.ok&&!en.gh).setText('💰'+(_bs*2)).setPosition(en.x+30,en.y-34); }
       if(en.ok&&en.op){ g.lineStyle(3,0xfff066,0.45+0.55*pulse); g.strokeCircle(en.x,en.y+4,25); } // 破綻（剛衝完 / 撲空）
       if(en.gh) T.hp.setVisible(true).setText('👻 '+en.n+this._rvPips(en.rv)).setColor('#bcd8ff').setFontSize(13).setPosition(en.x,en.y-38);
-      else T.hp.setVisible(on&&en.ok).setText('❤'.repeat(Math.max(0,en.lv||0))).setColor('#ff5a6a').setFontSize(11).setPosition(en.x,en.y+32);
+      else T.hp.setVisible(on&&en.ok&&!this._clean).setText('❤'.repeat(Math.max(0,en.lv||0))).setColor('#ff5a6a').setFontSize(11).setPosition(en.x,en.y+32);
       T.sm.setVisible(!!(en.ok&&this.fx.stillBurn&&en.st>1.5&&!en.sk)).setPosition(en.x-40,en.y-14).setAlpha(0.6+0.4*pulse);
       if(T.sk) T.sk.setVisible(!!(en.ok&&en.sk)).setPosition(en.x,en.y+48);
     });
@@ -4863,6 +4865,7 @@ class GameScene extends Phaser.Scene {
   _drawScoreboard(dt){
     this._sbT=(this._sbT||0)-dt; if(this._sbT>0) return; this._sbT=0.25; this._refreshFeed();
     if(this.practice) return;
+    if(this._clean&&this.netRole!=='client'){ this._cleanTop(); return; } // 畫面減法：上方頭像列
     if(!this._sbTxt||!this._sbTxt[0]||!this._sbTxt[0].scene){ // 上一局的物件已被銷毀 → 重建
       this._sbTxt=[];
       this._sbTitle=this.add.text(W-14,114,'排行',{fontSize:'14px',color:'#ffd23f',fontFamily:'Huninn, "Microsoft JhengHei", sans-serif',fontStyle:'bold',stroke:'#2a1205',strokeThickness:3}).setOrigin(1,0.5).setDepth(30);
@@ -4879,6 +4882,25 @@ class GameScene extends Phaser.Scene {
     list.forEach((r,i)=>{ const t=this._sbTxt[i]; if(!t) return;
       t.setText((_tmS?(r.tm==='blue'?'🟦 ':(r.tm==='red'?'🟥 ':'')):(i+1)+'. ')+(r.cr?'👑':'')+r.name+(_lm?' '+(r.gh?'👻':'❤'.repeat(Math.max(0,r.lv||0))):(r.alive?'':'✖'))+'  '+r.score).setColor(r.me?'#3a1d0b':(r.alive?'#fff1d6':'#a08a70')).setStroke(r.me?'#ffe9a8':'#2a1205',r.me?2:3).setFontStyle(r.me?'bold':'normal'); });
     this._sbBgDraw(list.length,list.findIndex(r=>r.me));
+  }
+  // 畫面減法：上方一排小頭像（分數＋命數）。放在左上木牌和右上計時器中間；超過 5 人分兩排
+  _cleanTop(){
+    const L=[{k:'P',img:this.charData&&this.charData.img,score:this.score||0,lv:this.lives,gh:this._pOut,me:1}];
+    this.enemies.forEach((e,i)=>L.push({k:'e'+i,img:e.img,score:e.score||0,lv:e.lives,gh:e.isGhost,me:0}));
+    const C=this._ct||(this._ct={}), n=L.length, per=n>5?Math.ceil(n/2):n, sp=Math.min(92,460/per), cx=593, top=Math.max(...L.map(r=>r.score));
+    let g=this._ctG; if(!g||!g.scene) g=this._ctG=this.add.graphics().setDepth(28); g.clear();
+    const F='Huninn, "Microsoft JhengHei", sans-serif';
+    L.forEach((r,i)=>{ const row=Math.floor(i/per), col=i%per, cnt=Math.min(per,n-row*per), x=cx+(col-(cnt-1)/2)*sp, y=28+row*42;
+      let o=C[r.k]; if(!o||!o.t.scene){ o=C[r.k]={im:(r.img&&this.textures.exists(r.img))?this.add.image(x,y,r.img).setDepth(29):null,
+        t:this.add.text(x,y,'',{fontSize:'17px',color:'#fff1d6',fontFamily:F,fontStyle:'bold',stroke:'#2a1205',strokeThickness:4}).setOrigin(0,0.5).setDepth(29),
+        h:this.add.text(x,y,'',{fontSize:'11px',color:'#ff9a8a',fontFamily:F,stroke:'#2a1205',strokeThickness:3}).setOrigin(0,0.5).setDepth(29)};
+        if(o.im) o.im.setScale(30/Math.max(o.im.width||1,o.im.height||1)); }
+      const w=sp-8, a=r.gh?0.45:1;
+      g.fillStyle(0x2a1205,0.8); g.fillRoundedRect(x-w/2,y-18,w,36,18); g.lineStyle(r.me?3:1.5,r.me?0xffd23f:0x8a5a2b,1); g.strokeRoundedRect(x-w/2,y-18,w,36,18);
+      if(r.score===top&&top>0){ g.fillStyle(0xffd23f,1); g.fillCircle(x-w/2+6,y-13,4.5); }
+      if(o.im) o.im.setPosition(x-w/2+18,y).setAlpha(a);
+      o.t.setText(String(Math.round(r.score*10)/10)).setPosition(x-w/2+36,y-7).setAlpha(a).setColor(r.me?'#ffd23f':'#fff1d6');
+      o.h.setText(r.gh?'👻':'♥'.repeat(Math.max(0,r.lv||0))).setPosition(x-w/2+36,y+9).setAlpha(a); });
   }
   // pui1：排行小卡的木框 + 自己那一行的金色底（每 0.25 秒跟著排行更新一次）
   _sbBgDraw(n,meIdx){
@@ -5721,7 +5743,7 @@ class GameScene extends Phaser.Scene {
     this.heatBarFg.width=Math.min(220,en.h*2.2); this.heatTxt.setText(Math.floor(en.h)+'%');
     { const _on=!!en.a&&!en.gh&&!en.dp, _ice=_on&&this._myBuff(2,en), _pi=[]; // 自己頭上的道具圖示 + 冰塊加速倒數（跟房主畫面一樣）
       if(_on){ if(this._myBuff(1,en)) _pi.push('★'); if(en.fo>0) _pi.push('◎'); if(_ice) _pi.push('❄'); if(en.pp) _pi.push('🌶'); if(this._myBuff(4,en)) _pi.push('🍶'); }
-      if(this.playerIconTxt&&this.playerIconTxt.scene) this.playerIconTxt.setPosition(this.p.x,this.p.y-this._ovTop()-34).setText(_pi.join(' ')).setVisible(_pi.length>0);
+      if(this.playerIconTxt&&this.playerIconTxt.scene&&this._clean) this.playerIconTxt.setVisible(false); else if(this.playerIconTxt&&this.playerIconTxt.scene) this.playerIconTxt.setPosition(this.p.x,this.p.y-this._ovTop()-34).setText(_pi.join(' ')).setVisible(_pi.length>0);
       if(this.juicyTxt&&this.juicyTxt.scene){ const _il=((((this._bfLoc||{})[2]||{}).until||0)-performance.now())/1000; this.juicyTxt.setText(_ice?('❄️加速'+(_il>0?' '+_il.toFixed(1)+'s':'')):''); } }
     if(this.scoreTxt) this.scoreTxt.setText('🏆 '+en.s+' 分'+(this._snap&&this._snap.lm?'　'+(en.gh?'👻 鬼魂（按住 A 蓄力丟）'+((en.ga&&en.ga.length>5&&en.ga[5]>=0)?'　炸中 '+en.ga[5]+'/'+BBQ_GHOST.need+' 復活':''):'❤'.repeat(Math.max(0,en.lv||0))):''));
     this.updateUltUI(); this._hudDraw(); if(en.a&&!en.gh&&!en.dp) this._drawOverheadHUD(); else if(this.ovLayer&&this.ovLayer.scene){ this.ovLayer.clear(); (this.ovTxt||[]).forEach(t=>t.setVisible(false)); if(this.ovPow) this.ovPow.setVisible(false); }
@@ -5761,6 +5783,7 @@ class GameScene extends Phaser.Scene {
     const pulse=danger?0.65+0.35*Math.abs(Math.sin(this.time.now*0.012)):1;
     g.fillStyle(fillCol,pulse); g.fillRect(bx,by,BW*h/100,BH);
     g.lineStyle(1,0xffffff,0.85); g.strokeRect(bx,by,BW,BH);
+    if(this._clean){ (this.ovTxt||[]).forEach(t=>t.setVisible(false)); if(this.ovPow) this.ovPow.setVisible(false); if(this._hwTxt&&this._hwTxt.scene) this._hwTxt.setVisible(false); return; } // 畫面減法
     // 冷卻轉盤：滿了就亮起來
     const R=8, cy=by-R-5;
     const dials=[
@@ -5795,6 +5818,7 @@ class GameScene extends Phaser.Scene {
     cam.shake=(dur,intensity)=>{ this._addTrauma(Math.min(1,(intensity||0.005)*38)); return cam; };
     this._tipQ=[]; this._tipCur=null;
     this._buildKeyBar();
+    if(this._clean) this.time.delayedCall(6000,()=>{ if(this.keyBar&&this.keyBar.scene) this.tweens.add({targets:this.keyBar,alpha:0,duration:600}); }); // 畫面減法
     this.input.keyboard.on('keydown-H',()=>{ if(!this._introOpen) this._helpReq=true; }); // 用事件，快速點按也收得到
     ['ONE','TWO','THREE','FOUR'].forEach((k,i)=>{ this.input.keyboard.on('keydown-'+k,()=>this._emoteKey(i+1)); this.input.keyboard.on('keydown-NUMPAD_'+k,()=>this._emoteKey(i+1)); }); // 快捷表情
     if(!window._bbqIntroSeen&&!this.multiplay&&!this.practice) this._showIntro(true);
@@ -6124,6 +6148,7 @@ class GameScene extends Phaser.Scene {
   _mood(sp,st,o,now,Hh,knock){
     const heat=o.heat||0, stun=!!o.stun, still=o.still||0;
     if(!stun&&!knock&&heat<70&&still<1.2) return;
+    if(this._clean&&!stun&&heat<90) return; // 畫面減法：只留暈星星、全熟蒸氣
     const g=this._poseFx(), hx=sp.x, hy=sp.y-Hh*0.5, w=Math.max(26,Hh*0.55), sd=st.seed||0;
     const drop=(x,y,s,a)=>{ g.fillStyle(0xbfe8ff,a); g.fillCircle(x,y,s); g.fillTriangle(x-s*0.95,y-s*0.2,x+s*0.95,y-s*0.2,x,y-s*2.3); g.fillStyle(0xffffff,a*0.9); g.fillCircle(x-s*0.3,y-s*0.3,s*0.32); };
     if(stun){ // 頭上三顆星星繞圈（後面那半圈淡一點）
@@ -6132,11 +6157,11 @@ class GameScene extends Phaser.Scene {
         g.fillStyle(0xffd23f,a); g.fillPoints(pts,true); g.lineStyle(1.5,0x8a5a10,a*0.9); g.strokePoints(pts,true,true); }
       g.lineStyle(2,0xfff1d6,0.55); g.beginPath(); g.arc(hx,hy-4,w*0.5,Math.PI*0.05,Math.PI*0.95,false); g.strokePath();
     }
-    if(knock){ const kp=st.kMax?Phaser.Math.Clamp(1-st.kT/st.kMax,0,1):0.5; // 被撞飛：汗珠往兩邊噴
+    if(knock&&!this._clean){ const kp=st.kMax?Phaser.Math.Clamp(1-st.kT/st.kMax,0,1):0.5; // 被撞飛：汗珠往兩邊噴
       for(let k=0;k<2;k++){ const side=k?1:-1; drop(hx+side*(w*0.35+kp*20),hy+6-Math.sin(kp*Math.PI)*12,4.4,1-kp*0.6); } }
-    if(heat>=70&&!knock){ for(let k=0;k<2;k++){ const ph=((now*0.0011)+k*0.5+sd*0.13)%1, side=k?1:-1; drop(hx+side*w*0.46,hy+Hh*0.12+ph*18,3.6+(heat>=90?0.9:0),(1-ph)*0.95); } }
+    if(heat>=70&&!knock&&!this._clean){ for(let k=0;k<2;k++){ const ph=((now*0.0011)+k*0.5+sd*0.13)%1, side=k?1:-1; drop(hx+side*w*0.46,hy+Hh*0.12+ph*18,3.6+(heat>=90?0.9:0),(1-ph)*0.95); } }
     if(heat>=90){ for(let k=0;k<3;k++){ const ph=((now*0.0008)+k/3+sd*0.07)%1, px=hx+Math.sin(ph*5+k*2.1)*8, py=hy-6-ph*26; g.fillStyle(0xf4f1ea,(1-ph)*0.75); g.fillCircle(px,py,5+ph*9); } }
-    if(still>=1.2&&!stun&&!knock){ // 站著快被烤焦：生氣青筋（四段弧）＋驚嘆號
+    if(still>=1.2&&!stun&&!knock&&!this._clean){ // 站著快被烤焦：生氣青筋（四段弧）＋驚嘆號
       const pul=1+0.18*Math.sin(now*0.02), cx=hx+w*0.5, cy=hy+4, r=7.5*pul; g.lineStyle(3.2,0xff7a3a,0.95);
       for(let k=0;k<4;k++){ const a0=k*Math.PI/2+Math.PI/4; g.beginPath(); g.arc(cx+Math.cos(a0)*r*1.25,cy+Math.sin(a0)*r*1.25,r*0.75,a0+Math.PI*0.55,a0+Math.PI*1.45,false); g.strokePath(); }
       const ex=hx-w*0.45, ey=hy-2-Math.abs(Math.sin(now*0.012))*4; g.lineStyle(2,0x3a1d0b,1); g.fillStyle(0xfff1d6,1); g.fillRoundedRect(ex-3,ey-15,6,11,3); g.strokeRoundedRect(ex-3,ey-15,6,11,3); g.fillCircle(ex,ey+2,3); g.strokeCircle(ex,ey+2,3);
@@ -10594,11 +10619,13 @@ class GameScene extends Phaser.Scene {
   _fireGlow(){
     const g=this._glowLayer; if(!g||!g.scene) return;
     g.clear(); const t=this.time.now*0.001;
-    const pool=(x,y,r,a)=>{ for(let k=0;k<4;k++){ g.fillStyle(k<2?0xff8a3a:0xffc060,0.045*a); g.fillCircle(x,y,r*(1.85-k*0.28)); } };
+    const _dk=(this._clean&&this.time.now-(this._koT||-1e9)<700)?0.4:1;
+    const pool=(x,y,r,a)=>{ for(let k=0;k<4;k++){ g.fillStyle(k<2?0xff8a3a:0xffc060,0.045*a*_dk); g.fillCircle(x,y,r*(1.85-k*0.28)); } };
     (this.firePts||[]).forEach(f=>{ if((f.state==='active'||f.state==='dying')&&(f.alpha||0)>0.05){
       const fl=0.82+0.18*Math.sin(t*9+(f.ph||0)); pool(f.x,f.y,(f.r||this.FIRE_R_BASE)*0.88,Math.min(1,f.alpha)*fl); } });
     if(this.heatMode==='crowd') (this.crowdZones||[]).forEach(z=>{ if(z.st==='hot') pool(z.x,z.y,z.r,0.8+0.2*Math.sin(t*8+z.x)); });
-    // visual-v2：熱浪＋油滴＋烤網反光
+    // visual-v2：熱浪＋油滴＋烤網反光（畫面減法時不畫）
+    if(this._clean) return;
     (this.firePts||[]).forEach((f,i)=>{ if(!((f.state==='active'||f.state==='dying')&&(f.alpha||0)>0.2)) return;
       const R=(f.r||this.FIRE_R_BASE), a=Math.min(1,f.alpha), ph=f.ph||0;
       for(let k=0;k<3;k++){ const u=(t*0.45+k/3+ph*0.2)%1, y0=f.y-R*0.9-u*R*1.4, w=R*(0.35+0.25*u); // 熱浪：往上飄、越高越淡越寬
@@ -10708,6 +10735,7 @@ class GameScene extends Phaser.Scene {
   // pui1：左上熟度條 + A / S / D 圓形技能鈕（只是畫面，讀 heat / pushCD / abilityCD / ultCharge，不改任何狀態；動畫用 time.now 不抽 Math.random）
   _hudDraw(){
     const g=this._hudG; if(!g||!g.scene) return;
+    if(this._clean&&this.netRole!=='client') [this.scoreTxt,this.heatSrcTxt,this.goldenTxt,this.juicyTxt,...(this.seasoningDots||[])].forEach(o=>{ if(o&&o.scene&&o.visible) o.setVisible(false); }); // 畫面減法
     g.clear(); const now=this.time.now;
     // 熟度條：深色凹槽 + 黃金區 + 暖色填滿 + 上緣高光；85% 以上會閃
     const bx=100, by=38, bw=182, bh=15, ht=Math.max(0,Math.min(100,this.heat||0));
