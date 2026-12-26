@@ -3184,6 +3184,7 @@ class GameScene extends Phaser.Scene {
     this.drawGrill();
     // pui2：四周微暗（讓視線集中在烤盤中間）＋ 火焰圈的暖光圖層。都在遊戲圖層和 HUD 下面
     try{ this._flameTex(); }catch(err){ console.error('[flameTex]',err); }
+    this._phys=BBQ_LAB.has('phys'); if(this._phys) this._physInstall(); // 物理手感（試玩開關）
     try{ if(!this.textures.exists('bbqVig')){ const ct=this.textures.createCanvas('bbqVig',W,H), cx=ct.getContext();
         const gr=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.36,W/2,H/2,Math.hypot(W,H)*0.56);
         gr.addColorStop(0,'rgba(20,8,2,0)'); gr.addColorStop(0.65,'rgba(20,8,2,0.22)'); gr.addColorStop(1,'rgba(14,5,1,0.55)');
@@ -3502,6 +3503,53 @@ class GameScene extends Phaser.Scene {
     this._fireSpr(phase);
   }
   // visual-v2：火焰貼圖（白色灰階，Phaser 上色）
+  // ── 物理手感（?lab=phys）──
+  _physInstall(){
+    const tw=this.tweens, sc=this; if(tw._physWrapped) return; tw._physWrapped=true;
+    const orig=tw.add.bind(tw), dummy={stop(){},remove(){},destroy(){},complete(){},pause(){},resume(){},isPlaying(){return false;}};
+    tw.add=function(cfg){
+      try{ if(sc._phys&&cfg&&typeof cfg.x==='number'&&typeof cfg.y==='number'&&cfg.onComplete&&!cfg.onUpdate&&(cfg.duration||0)<=420&&!cfg.yoyo&&!cfg.repeat){
+        const t=cfg.targets; if(t&&(t===sc.p||(sc.enemies&&sc.enemies.indexOf(t)>=0))){ sc._physKnock(t,cfg); return dummy; } } }catch(err){ console.error('[physWrap]',err); }
+      return orig(cfg); };
+  }
+  _physKnock(t,cfg){
+    const dx=cfg.x-t.x, dy=cfg.y-t.y, d=Math.hypot(dx,dy);
+    if(d<1){ try{ cfg.onComplete(); }catch(err){} return; }
+    const K=3.6, v0=d*K, p=t._kv; // 滑行距離 = v0/K = 原本的擊退距離
+    t._kv={x:dx/d*v0+(p?p.x*0.3:0),y:dy/d*v0+(p?p.y*0.3:0),done:cfg.onComplete};
+  }
+  _physFallP(){ // 玩家被連環撞出去
+    if(!this.alive||this._pOut||inGrill(this.p.x,this.p.y)) return;
+    const pb=this._pHitBy&&this.time.now-(this._pHitT||0)<1500?this._pHitBy:null;
+    if(pb){ this._addScore(pb,3,null,null,true,this.heat,false,'P'); this.subTxt.setText('被 '+pb.label+' 連環撞下去！'); } else this.subTxt.setText('被撞飛出去！');
+    this.endGame(false);
+  }
+  _physStep(dt){
+    const K=3.6, B=[];
+    if(!this._pOut&&!(this._dropT>0)) B.push({o:this.p,w:(this.charData&&this.charData.weight)||1,P:1});
+    this.enemies.forEach((e,i)=>{ if(e.alive&&!e.isGhost&&!(e._dropT>0)&&!(e._ghostT>0)) B.push({o:e,w:e.weight||1,i}); });
+    // 撞球連鎖：飛出去的人撞到別人，動量傳過去（係數 0.6）
+    for(let a=0;a<B.length;a++) for(let b=a+1;b<B.length;b++){
+      const A=B[a].o, C=B[b].o; if(!A._kv&&!C._kv) continue;
+      const dx=C.x-A.x, dy=C.y-A.y, d=Math.hypot(dx,dy); if(d>=40||d<0.01) continue;
+      const nx=dx/d, ny=dy/d, va=A._kv||{x:0,y:0}, vc=C._kv||{x:0,y:0}, rv=(vc.x-va.x)*nx+(vc.y-va.y)*ny; if(rv>-150) continue;
+      const ia=1/B[a].w, ic=1/B[b].w, J=-(1.6)*rv/(ia+ic);
+      const src=A._kv&&Math.hypot(va.x,va.y)>=Math.hypot(vc.x,vc.y)?B[a]:B[b], dst=src===B[a]?B[b]:B[a];
+      const mk=bb=>{ const o=bb.o; if(!o._kv) o._kv={x:0,y:0,done:bb.P?()=>this._physFallP():(()=>{ const ii=this.enemies.indexOf(o); if(ii>=0) this.checkEnemyFall(o,ii); })}; return o._kv; };
+      const ka=mk(B[a]), kc=mk(B[b]); ka.x-=J*ia*nx; ka.y-=J*ia*ny; kc.x+=J*ic*nx; kc.y+=J*ic*ny;
+      // 功勞：被連環撞到的人算「撞飛 src 的那個人」
+      const so=src.o, att=src.P?(this._pHitBy||null):(so._lastHitBy||null);
+      if(dst.P){ if(att&&att!=='player'&&typeof att==='object'){ this._pHitBy=att; this._pHitT=this.time.now; } else if(typeof att==='string'&&att!=='player'){ const ae=this.enemies.find(x=>x.label===att); if(ae){ this._pHitBy=ae; this._pHitT=this.time.now; } } }
+      else if(att){ dst.o._lastHitBy=typeof att==='object'?att.label:att; dst.o._lastHitT=this.time.now; }
+      if(-rv>260){ const mx2=(A.x+C.x)/2, my2=(A.y+C.y)/2; this._skFx(mx2,my2,90); this._floatTxt(dst.o.x,dst.o.y-48,'🎱 連環撞！','#ffd23f'); }
+      const ov=40-d; A.x-=nx*ov*0.5; A.y-=ny*ov*0.5; C.x+=nx*ov*0.5; C.y+=ny*ov*0.5;
+    }
+    B.forEach(bb=>{ const o=bb.o, v=o._kv; if(!v) return;
+      o.x+=v.x*dt; o.y+=v.y*dt; const f=Math.exp(-K*dt); v.x*=f; v.y*=f;
+      if(bb.P) this.pv={x:0,y:0}; else { o.vx=0; o.vy=0; }
+      if(!inGrill(o.x,o.y)||Math.hypot(v.x,v.y)<40){ o._kv=null; try{ v.done&&v.done(); }catch(err){ console.error('[phys done]',err); } }
+    });
+  }
   _flameTex(){
     if(this.textures.exists('fxFlame')){ this._flameOk=true; return; }
     const mk=(key,w,h,draw)=>{ const t=this.textures.createCanvas(key,w,h); if(!t) return false; const c=t.getContext(); draw(c,w,h); t.refresh(); return true; };
@@ -4517,6 +4565,7 @@ class GameScene extends Phaser.Scene {
       this.tweens.add({targets:g,scaleX:0.2,scaleY:0.2,alpha:0,duration:400,onComplete:()=>{ if(g.scene) g.destroy(); }}); }catch(err){}
   }
   _respawnEnemy(e,i){
+    e._kv=null;
     if(this._stk) this._stk[e.label]=0; // night-lab：懸賞連殺歸零
     const had=e._rsPos&&this._spotOk(e._rsPos), pos=had?e._rsPos:this._pickSafeSpot(); e._rsPos=pos; // 等的時候落點剛好破洞 / 剝落 → 換一個
     if(!had) this._respawnBeacon(0,0,pos.x,pos.y,BBQ_DROP.fall*1000+250,true);
@@ -4531,7 +4580,7 @@ class GameScene extends Phaser.Scene {
   }
   // ── 復活掉落 ──
   _spotOk(q){ return inGrill(q.x,q.y,24)&&(this.holes||[]).every(h=>Math.hypot(q.x-h.x,q.y-h.y)>(h.r||40)+24); }
-  _dropPin(){ const q=this._dropPos; if(q){ this.p.x=q.x; this.p.y=q.y; } this.pv={x:0,y:0}; this.dashState=null; this._stillT=0; }
+  _dropPin(){ const q=this._dropPos; if(q){ this.p.x=q.x; this.p.y=q.y; } this.pv={x:0,y:0}; if(this.p) this.p._kv=null; this.dashState=null; this._stillT=0; }
   _rsHeat(){ // 回場的熟度：最多 30%，但不會比出局時高（以前一律 30 → 熟度很低時被推下去，回來反而變高）
     const h=Math.min(30,Math.max(0,this._outHeat??30)); this.heat=h; this._heatLog=h>=1?{'復活時就有':h}:{};
     this._hwPrev=h; this._hwRate=0; this._lastHeatSrc=''; // 「每秒升多少」從這裡重算（以前回場那一下被當成熟度暴衝，腳下跳一行 🔥 +N%/秒）
@@ -7375,6 +7424,7 @@ class GameScene extends Phaser.Scene {
       this._hitStop=0; this.tweens.timeScale=1;
     }
     if(!this.alive) return;
+    if(this._phys){ try{ this._physStep(dt); }catch(err){ console.error('[phys]',err); } }
     try{
 
     // 多人同步（20Hz）
@@ -7617,7 +7667,7 @@ class GameScene extends Phaser.Scene {
     if(!this.pv) this.pv={x:0,y:0};
     if(isDash){ this.pv.x=mx*SPD; this.pv.y=my*SPD; }
     else{
-      const _k=1-Math.exp(-dt*((mx||my)?26:18));
+      const _k=1-Math.exp(-dt*((mx||my)?(this._phys?12:26):(this._phys?9:18)));
       this.pv.x+=(mx*SPD-this.pv.x)*_k; this.pv.y+=(my*SPD-this.pv.y)*_k;
     }
     const nx=this.p.x+(this.pv.x+tfx)*dt, ny=this.p.y+(this.pv.y+tfy)*dt;
@@ -8140,7 +8190,7 @@ class GameScene extends Phaser.Scene {
         } else if(!(e.remote&&e._dashT>0)) { e.pushTimer=0.5; } // 遠端真人衝撞中：下一格繼續判定
       }
       if(onOil){e.vx*=0.985;e.vy*=0.985;} // 油上滑行：輕微減速但失去轉向控制
-      { const _tm=(this._tiltF()>0&&!e.charging)?(this.tilt.own?0.2:0.35):1; e.x+=e.vx*_tm; e.y+=e.vy*_tm; } // 傾斜中自己幾乎走不動
+      { const _tm=(this._tiltF()>0&&!e.charging)?(this.tilt.own?0.2:0.35):1; if(!e._kv){ e.x+=e.vx*_tm; e.y+=e.vy*_tm; } } // 物理手感：被撞飛中自己不能走 // 傾斜中自己幾乎走不動
       if(this.wind&&this.wind.on&&this.wind.str>0&&!e.isGhost&&!e.charging){ const _w=this.wind, _wx=_w.x*_w.str/60, _wy=_w.y*_w.str/60; if(inGrill(e.x+_wx,e.y+_wy,(e.r||20)*0.6)){ e.x+=_wx; e.y+=_wy; } } // 野風
       // AI 冰跡留下
       if(e.activeEffects&&e.activeEffects.iceBoost>0){
