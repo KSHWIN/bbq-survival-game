@@ -4424,7 +4424,7 @@ class GameScene extends Phaser.Scene {
     const pulse=0.5+0.5*Math.sin(this.time.now*0.012);
     ents.forEach((en,k)=>{ const T=this._lfTxt[k]; if(!T) return;
       const hot=en.ok&&en.h>=70;
-      if(hot){ g.lineStyle(3,0xff2a2a,0.5+0.5*pulse); g.strokeCircle(en.x,en.y+4,28+pulse*4); }
+      if(hot){ g.lineStyle(3,0xff9a2a,0.5+0.5*pulse); g.strokeCircle(en.x,en.y+4,28+pulse*4); }
       if(en.ok&&en.br){ g.fillStyle(0x88eeff,0.18); g.fillCircle(en.x,en.y+4,30); g.lineStyle(3,0xaaf4ff,0.6+0.4*pulse); g.strokeCircle(en.x,en.y+4,30); // 凍脆
         for(let c=0;c<4;c++){ const a0=c*1.571+k*0.7+0.4; let px=en.x+Math.cos(a0)*5, py=en.y+2+Math.sin(a0)*5; // 冰裂紋：用編號算，不抽亂數
           for(let q=1;q<=3;q++){ const a=a0+(q%2?0.38:-0.38), r=5+q*7, qx=en.x+Math.cos(a)*r, qy=en.y+2+Math.sin(a)*r;
@@ -5556,8 +5556,8 @@ class GameScene extends Phaser.Scene {
       rec.sp.setVisible(!!en.a&&!_dh); rec.tag.setVisible(!!en.a&&!(bbqDropAir(_dp)>0)); rec.ok=!!en.a&&!en.gh&&!en.g; // ok：可以被瞄準（活著、不是鬼魂、不在無敵）
       { const _al=!!en.a&&!en.gh&&!_dh; if(rec._wasA&&!_al&&!(performance.now()-(rec._oT||0)<1500)) this._netOutGuess(rec.sp,rec.x,rec.y,rec._h,false,rec.anim); if(_al) rec._h=en.h; rec._wasA=_al; } // 出局動畫平常跟著 'o' 事件；事件掉了才在這裡補
       if(rec.fx&&rec.fx.scene){ const _on=!!en.a&&!en.gh&&!_dp, _b=en.bf||0, _ic=_on?((_b&1?'★':'')+(en.fo>0?'◎':'')+(_b&2?'❄':'')+(en.pp?'🌶':'')+(_b&4?'🍶':'')):''; // 頭上道具小圖示（跟房主畫面一樣）
-        if(_ic) rec.fx.setVisible(true).setPosition(rec.x,rec.y-28).setText(_ic); else if(_on&&en.h>70) rec.fx.setVisible(true).setPosition(rec.x+16,rec.y-22).setText(en.h>88?'😱':'😰'); else rec.fx.setVisible(false); }
-      if(en.a&&!_dh){ this._animChar(rec.sp,rec.anim,rec.x,rec.y,dt,{base:rec.sp.baseScale,heat:en.h,shadow:this.shadowLayer,sizeMul:((en.bf||0)&1)&&!en.gh?1.6:1,lift:bbqDropLift(_dp,rec.y),hold:bbqDropHold(_dp),inv:(en.g&&!en.gh&&!_dp)?Math.min(1,en.g/10/BBQ_T.inv):0,dash:(en.d&&!en.gh)?{dx:en.d[0]/10,dy:en.d[1]/10}:null});
+        if(_ic) rec.fx.setVisible(true).setPosition(rec.x,rec.y-28).setText(_ic); else rec.fx.setVisible(false); }
+      if(en.a&&!_dh){ this._animChar(rec.sp,rec.anim,rec.x,rec.y,dt,{base:rec.sp.baseScale,heat:en.h,stun:en.mv===1&&!_dp,shadow:this.shadowLayer,sizeMul:((en.bf||0)&1)&&!en.gh?1.6:1,lift:bbqDropLift(_dp,rec.y),hold:bbqDropHold(_dp),inv:(en.g&&!en.gh&&!_dp)?Math.min(1,en.g/10/BBQ_T.inv):0,dash:(en.d&&!en.gh)?{dx:en.d[0]/10,dy:en.d[1]/10}:null});
         if(en.gh) rec.sp.setTint(0xaaccff); else this._litTint(rec.sp,en.h);
         rec.sp.setAlpha(en.gh?0.5:((en.g&&!_dp)?0.74+0.2*Math.sin(this.time.now*0.016):1));
         rec.tag.setText((/^a\d+$/.test(en.id)?'':'👤 ')+en.n+(sn.lm?' '+(en.gh?'👻'+this._rvPips(en.ga&&en.ga.length>5?en.ga[5]:-1):'❤'.repeat(Math.max(0,en.lv||0))):'')+(!en.gh&&en.h>=70?' 🎯':'')+(en.sk?' 🍶黏住':'')+(this._myNem&&!en.gh&&en.id!==myId&&en.n===this._myNem?' ⚔仇人':'')+(sn.bt&&sn.bt[en.n]&&!en.gh?' 💰'+sn.bt[en.n]:''));
@@ -6041,6 +6041,28 @@ class GameScene extends Phaser.Scene {
     sp.setTint(top,top,bot,bot);
   }
   // o: {base, heat, faceX, moving, dash:{prog,dx,dy}, sizeMul, shadow:Graphics, top:自己（同高度時畫在上面）}
+  // visual-v2：漫畫表情符號（畫在 _poseLayer，每幀清空）。hx,hy = 頭頂附近
+  _mood(sp,st,o,now,Hh,knock){
+    const heat=o.heat||0, stun=!!o.stun, still=o.still||0;
+    if(!stun&&!knock&&heat<70&&still<1.2) return;
+    const g=this._poseFx(), hx=sp.x, hy=sp.y-Hh*0.5, w=Math.max(26,Hh*0.55), sd=st.seed||0;
+    const drop=(x,y,s,a)=>{ g.fillStyle(0xbfe8ff,a); g.fillCircle(x,y,s); g.fillTriangle(x-s*0.95,y-s*0.2,x+s*0.95,y-s*0.2,x,y-s*2.3); g.fillStyle(0xffffff,a*0.9); g.fillCircle(x-s*0.3,y-s*0.3,s*0.32); };
+    if(stun){ // 頭上三顆星星繞圈（後面那半圈淡一點）
+      for(let k=0;k<3;k++){ const an=now*0.0065+k*2.094+sd, px=hx+Math.cos(an)*w*0.5, py=hy-4+Math.sin(an)*w*0.15, back=Math.sin(an)<0, r=back?5.5:7.5, a=back?0.55:1;
+        const pts=[]; for(let j=0;j<10;j++){ const aa=-Math.PI/2+j*Math.PI/5+now*0.004, rr=j%2?r*0.45:r; pts.push({x:px+Math.cos(aa)*rr,y:py+Math.sin(aa)*rr}); }
+        g.fillStyle(0xffd23f,a); g.fillPoints(pts,true); g.lineStyle(1.5,0x8a5a10,a*0.9); g.strokePoints(pts,true,true); }
+      g.lineStyle(2,0xfff1d6,0.55); g.beginPath(); g.arc(hx,hy-4,w*0.5,Math.PI*0.05,Math.PI*0.95,false); g.strokePath();
+    }
+    if(knock){ const kp=st.kMax?Phaser.Math.Clamp(1-st.kT/st.kMax,0,1):0.5; // 被撞飛：汗珠往兩邊噴
+      for(let k=0;k<2;k++){ const side=k?1:-1; drop(hx+side*(w*0.35+kp*20),hy+6-Math.sin(kp*Math.PI)*12,4.4,1-kp*0.6); } }
+    if(heat>=70&&!knock){ for(let k=0;k<2;k++){ const ph=((now*0.0011)+k*0.5+sd*0.13)%1, side=k?1:-1; drop(hx+side*w*0.46,hy+Hh*0.12+ph*18,3.6+(heat>=90?0.9:0),(1-ph)*0.95); } }
+    if(heat>=90){ for(let k=0;k<3;k++){ const ph=((now*0.0008)+k/3+sd*0.07)%1, px=hx+Math.sin(ph*5+k*2.1)*8, py=hy-6-ph*26; g.fillStyle(0xf4f1ea,(1-ph)*0.75); g.fillCircle(px,py,5+ph*9); } }
+    if(still>=1.2&&!stun&&!knock){ // 站著快被烤焦：生氣青筋（四段弧）＋驚嘆號
+      const pul=1+0.18*Math.sin(now*0.02), cx=hx+w*0.5, cy=hy+4, r=7.5*pul; g.lineStyle(3.2,0xff7a3a,0.95);
+      for(let k=0;k<4;k++){ const a0=k*Math.PI/2+Math.PI/4; g.beginPath(); g.arc(cx+Math.cos(a0)*r*1.25,cy+Math.sin(a0)*r*1.25,r*0.75,a0+Math.PI*0.55,a0+Math.PI*1.45,false); g.strokePath(); }
+      const ex=hx-w*0.45, ey=hy-2-Math.abs(Math.sin(now*0.012))*4; g.lineStyle(2,0x3a1d0b,1); g.fillStyle(0xfff1d6,1); g.fillRoundedRect(ex-3,ey-15,6,11,3); g.strokeRoundedRect(ex-3,ey-15,6,11,3); g.fillCircle(ex,ey+2,3); g.strokeCircle(ex,ey+2,3);
+    }
+  }
   _animChar(sp,st,x,y,dt,o){
     if(!sp||!sp.scene||!st) return;
     if(st.lx===null){st.lx=x;st.ly=y;}
@@ -6105,6 +6127,7 @@ class GameScene extends Phaser.Scene {
     const heat=o.heat||0;
     if(heat>85){ jx=Math.sin(now*0.061+st.seed)*1.1+Math.sin(now*0.097+st.seed*2)*0.6; ang+=Math.sin(now*0.045+st.seed)*5; }
     else if(heat>60){ ang+=Math.sin(now*0.02+st.seed)*2.5; }
+    if(o.stun&&!knock) ang+=Math.sin(now*0.012+st.seed)*7; // visual-v2：暈頭轉向
     if(o.roll!==undefined){ spin=o.roll; pf=0; ang=0; } // 培根大翻滾：整個人繞中心轉
     const ar=ang*Math.PI/180;
     const c3=window.BBQ_C3D?bbqC3dPick(this,sp,st,vx,vy,dash,knock,o):false; // ?c3d=1 試看（平常 window.BBQ_C3D 不存在）
@@ -6116,6 +6139,7 @@ class GameScene extends Phaser.Scene {
     // 依腳的 y 排前後：站在下面（靠近鏡頭）的人蓋住上面的人
     const dz=o.seat?10.5:lift>0?10.3:9.05+0.9*Phaser.Math.Clamp((gy-(G.y-30))/(G.h+90),0,1)+(o.top?0.004:0);
     if(Math.abs(sp.depth-dz)>0.002) sp.setDepth(dz);
+    if(!o.hold&&!(o.lift>0)&&sp.visible) this._mood(sp,st,o,now,Hh,knock); // visual-v2：漫畫表情符號
     // 衝撞：前面一道「推」的氣浪 + 後面三條速度線（每幀重畫在 _poseLayer）
     if(dash){
       const k=Math.sin(pr*Math.PI);
@@ -6255,7 +6279,7 @@ class GameScene extends Phaser.Scene {
     // 熟度抖動改由 _animChar 處理；變色只做淡淡的暖色，熱度改用火焰特效表現（角色不會被染黑）
     this._litTint(sprite,heat);
     if(heat>85){
-      if(sweatTxt) sweatTxt.setVisible(true).setPosition(sprite.x+16,sprite.y-20).setText('😱');
+      if(sweatTxt) sweatTxt.setVisible(false); // visual-v2：改用頭旁邊畫的汗珠／蒸氣（_mood）
       // 90%+ 紅光脈動
       if(heat>90&&this.abilFxLayer){
         const flicker=0.15+0.25*Math.abs(Math.sin(this.firePhase*8));
@@ -6263,7 +6287,7 @@ class GameScene extends Phaser.Scene {
         this.abilFxLayer.fillCircle(sprite.x,sprite.y,32);
       }
     } else if(heat>60){
-      if(sweatTxt) sweatTxt.setVisible(true).setPosition(sprite.x+14,sprite.y-18).setText('😰');
+      if(sweatTxt) sweatTxt.setVisible(false);
     } else {
       if(sweatTxt) sweatTxt.setVisible(false);
     }
@@ -7756,6 +7780,7 @@ class GameScene extends Phaser.Scene {
       const ds=(isDash&&this.dashState)?this.dashState:null;
       this._animChar(this.playerSprite,this.pAnim,this.p.x,this.p.y,dt,{
         base:this.playerSprite.baseScale||0.26, heat:this.heat,
+        stun:(this.activeEffects.stun>0)||((this._lockUntil||0)>this.time.now), still:this._stillT||0, // visual-v2 表情
         faceX:ds?ds.dx:this.lastDir.x, moving:isMoving,
         dash:ds?{prog:ds.dist/(ds.maxDist||1),dx:ds.dx,dy:ds.dy}:null,
         sizeMul:((this.ultState&&this.ultState.type==='pork')?1.45:1)*(this.activeEffects.garlic>0?1.6:1), // 豬肉大絕 / 大蒜：變超大
@@ -8171,7 +8196,7 @@ class GameScene extends Phaser.Scene {
           if(_icons.length>0){
             this.enemyFx[i].setVisible(true).setPosition(e.x,e.y-28).setText(_icons.join(''));
           } else {
-            this.enemyFx[i].setVisible(e.heat>70).setPosition(e.x+16,e.y-22).setText(e.heat>88?'😱':'😰');
+            this.enemyFx[i].setVisible(false); // visual-v2：改用 _mood
           }
         }
       }
@@ -8201,7 +8226,7 @@ class GameScene extends Phaser.Scene {
       const sp=this.enemySprites[i];
       if(!e.alive||!sp||!sp.visible) return;
       const _dz=(e.charging&&!((e.stunTimer||0)>0))?((e._dashT>0)?{prog:1-e._dashT,dx:e._ddx||0,dy:e._ddy||0}:{prog:1-(e.chargeTime||0)/0.32,dx:e.chDx||0,dy:e.chDy||0}):null; // AI / 遠端真人衝撞也有姿勢
-      this._animChar(sp,e.anim,e.x,e.y,dt,{base:sp.baseScale||0.23,heat:e.heat,shadow:this.shadowLayer,sizeMul:(e.activeEffects&&e.activeEffects.garlic>0)?1.6:1,dash:_dz,lift:bbqDropLift(e._dropT,e.y),hold:bbqDropHold(e._dropT),inv:(e._ghostT>0&&!(e._dropT>0))?Math.min(1,e._ghostT/BBQ_T.inv):0});
+      this._animChar(sp,e.anim,e.x,e.y,dt,{base:sp.baseScale||0.23,heat:e.heat,stun:(e.stunTimer||0)>0||!!(this.enemyCC&&this.enemyCC.stun>0)||(e._lockUntil||0)>this.time.now,still:e._stillT||0,shadow:this.shadowLayer,sizeMul:(e.activeEffects&&e.activeEffects.garlic>0)?1.6:1,dash:_dz,lift:bbqDropLift(e._dropT,e.y),hold:bbqDropHold(e._dropT),inv:(e._ghostT>0&&!(e._dropT>0))?Math.min(1,e._ghostT/BBQ_T.inv):0});
       if(e.remote){ if(!e._tag||!e._tag.scene) e._tag=this.add.text(0,0,'👤 '+e.label,{fontSize:'12px',color:'#9fe0ff',fontFamily:'sans-serif',fontStyle:'bold',stroke:'#000',strokeThickness:3}).setOrigin(0.5).setDepth(23);
         e._tag.setPosition(e.x,e.y-(this._crown===e?66:54)).setVisible(!(bbqDropAir(e._dropT)>0)); }
       this._applyFlash(sp,e.anim,dt);
