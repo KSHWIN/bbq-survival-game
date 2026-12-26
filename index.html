@@ -5308,6 +5308,23 @@ class GameScene extends Phaser.Scene {
     (this._itHide=this._itHide||{})[key]=performance.now()+300; this._itemGot(ev.t,ev.x,ev.y,false);
   }
   _netIb(ev){ this._iceBoomFx(ev.x,ev.y); if(ev.id===window.MP.myId){ this.showPop('❄️ 冰塊！大降溫！爆炸擊退！'); this._addTrauma(0.5); } }
+  // visual-v2：道具底座。age＝出生多久（毫秒）、a＝透明度；回傳圖片要往上偏多少（掉落＋漂浮）
+  _itemDeco(g,x,y,age,a){
+    const t=(this.time?this.time.now:0)*0.001, ph=(x*0.013+y*0.007)%6.28;
+    let dy, land=Math.min(1,age/420);
+    if(land<1){ const u=land; dy=-60*(1-u)*(1-u)+(u>0.75?-8*Math.sin((u-0.75)/0.25*Math.PI):0); } // 掉下來＋彈一下
+    else dy=-7+Math.sin(t*3+ph)*3.5;
+    if(age>420&&age<760){ const u=(age-420)/340; g.lineStyle(3,0xd8c0a0,0.55*(1-u)*a); g.strokeEllipse(x,y+15,30+u*40,9+u*12); } // 落地灰塵
+    const hgt=Math.max(0,-dy), sh=1-Math.min(0.45,hgt/70);
+    g.fillStyle(0x000000,0.28*a*sh); g.fillEllipse(x,y+15,32*sh,10*sh);
+    const pul=0.5+0.5*Math.sin(t*4+ph);
+    g.fillStyle(0xffe08a,(0.12+0.08*pul)*a); g.fillCircle(x,y+dy*0.3,26);
+    g.lineStyle(2.5,0xffd23f,0.85*a); g.strokeEllipse(x,y+13,44,15);
+    for(let k=0;k<3;k++){ const an=t*2.2+ph+k*2.094; g.fillStyle(0xfff3c4,0.95*a); g.fillCircle(x+Math.cos(an)*22,y+13+Math.sin(an)*7.5,2.4); }
+    const gl=((t+ph)%1.8)/1.8; if(gl<0.22&&land>=1){ const u=gl/0.22, sc=Math.sin(u*Math.PI)*7, sx=x+13, sy=y+dy-14;
+      g.fillStyle(0xffffff,0.95*a); g.fillTriangle(sx-sc,sy,sx+sc,sy,sx,sy-sc*0.25); g.fillTriangle(sx,sy-sc,sx,sy+sc,sx+sc*0.25,sy); g.fillTriangle(sx-sc,sy,sx+sc,sy,sx,sy+sc*0.25); g.fillTriangle(sx,sy-sc,sx,sy+sc,sx-sc*0.25,sy); }
+    return dy;
+  }
   _netItems(sn){
     const now=performance.now(), its=sn.it||[], myId=window.MP.myId;
     if(!this._niG||!this._niG.scene){ this._niG=this.add.graphics().setDepth(15); this._niImg=[]; }
@@ -5322,14 +5339,14 @@ class GameScene extends Phaser.Scene {
         hide[key]=now+700+(this._ping||0); P[key]={t:now,type}; this._itemGot(type,x,y,true); }
       if((hide[key]||0)>now) return;
       const a=(bl&&Math.floor(now/200)%2===0)?0.25:1, tk='item_'+type;
-      g.fillStyle(good?0x00ccff:0xff3300,0.45*a); g.fillCircle(x,y,23); g.lineStyle(2,good?0x88ffff:0xff8800,0.9*a); g.strokeCircle(x,y,23);
+      const it0=this._itBorn||(this._itBorn={}); if(!it0[key]) it0[key]=now; const _dy=this._itemDeco(g,x,y,now-it0[key],a); // visual-v2
       if(!this.textures.exists(tk)) return;
       let im=this._niImg[n]; if(!im||!im.scene) im=this._niImg[n]=this.add.image(x,y,tk).setDepth(16);
       if(im.texture.key!==tk) im.setTexture(tk);
-      im.setDisplaySize(36,36).setPosition(x,y).setAlpha(a).setVisible(true); n++;
+      im.setDisplaySize(42,42).setPosition(x,y+_dy).setRotation(Math.sin(now*0.0025+x)*0.08).setAlpha(a).setVisible(true); n++;
     });
     for(let i=n;i<this._niImg.length;i++){ const im=this._niImg[i]; if(im&&im.scene) im.setVisible(false); }
-    Object.keys(known).forEach(k=>{ if(!seenK[k]) delete known[k]; });
+    Object.keys(known).forEach(k=>{ if(!seenK[k]){ delete known[k]; if(this._itBorn) delete this._itBorn[k]; } });
     Object.keys(hide).forEach(k=>{ if(hide[k]<now&&!seenK[k]) delete hide[k]; });
     // 猜錯了（房主沒說是我撿到）→ 效果收回，道具會再出現
     Object.keys(P).forEach(k=>{ const p=P[k]; if(p.ok){ if(now-p.t>3000) delete P[k]; } else if(now-p.t>700+(this._ping||0)){ const b={garlic:1,ice:2,sauce:4}[p.type]; if(b&&this._bfLoc) delete this._bfLoc[b]; delete P[k]; } });
@@ -6778,17 +6795,13 @@ class GameScene extends Phaser.Scene {
     }
     if(!inGrill(x,y,40)){ const sp=this._outerSpot(margin,0.3); x=sp.x; y=sp.y; } // 掉在剝落區或洞裡 → 換位置
     // Glow ring behind item
-    const gfx=this.add.graphics().setDepth(15);
-    gfx.fillStyle(tp.good?0x00ccff:0xff3300,0.45);
-    gfx.fillCircle(x,y,23);
-    gfx.lineStyle(2,tp.good?0x88ffff:0xff8800,0.9);
-    gfx.strokeCircle(x,y,23);
+    const gfx=this.add.graphics().setDepth(15); // visual-v2：光圈、影子每幀由 _itemDeco 畫
     // Item image
     const imgKey='item_'+tp.type;
     const img=this.textures.exists(imgKey)
-      ? this.add.image(x,y,imgKey).setDisplaySize(36,36).setDepth(16)
+      ? this.add.image(x,y,imgKey).setDisplaySize(42,42).setDepth(16)
       : this.add.text(x,y,tp.label,{fontSize:'12px',color:tp.good?'#88ffcc':'#ff8888',backgroundColor:tp.good?'#0a3322':'#440000',padding:{x:3,y:2}}).setOrigin(0.5).setDepth(16);
-    this.mapItems.push({x,y,type:tp.type,good:tp.good,dur:tp.dur,img,gfx,life:12});
+    this.mapItems.push({x,y,type:tp.type,good:tp.good,dur:tp.dur,img,gfx,life:12,t0:this.time.now});
     this._itemTip(tp.type,x,y);
   }
 
@@ -8335,7 +8348,8 @@ class GameScene extends Phaser.Scene {
       if(aiTook){item.img.destroy();item.gfx.destroy();return false;}
       if(item.life<=0){item.img.destroy();item.gfx.destroy();return false;}
       const blink=item.life<3&&Math.floor(item.life*5)%2===0;
-      item.img.setAlpha(blink?0.25:1); item.gfx.setAlpha(blink?0.25:1);
+      item.gfx.clear(); const _dy=this._itemDeco(item.gfx,item.x,item.y,this.time.now-(item.t0||0),blink?0.25:1);
+      item.img.setAlpha(blink?0.25:1).setPosition(item.x,item.y+_dy).setRotation(Math.sin(this.time.now*0.0025+item.x)*0.08); item.gfx.setAlpha(1);
       return true;
     });
     if(this._garlicAoe){
