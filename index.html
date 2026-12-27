@@ -1366,7 +1366,23 @@ const BBQ_T=Object.assign({},BBQ_T_DEF); window.BBQ_T=BBQ_T; window.BBQ_T_DEF=BB
 // ?sz=0.8：試試看角色縮小（圖、身體碰撞、撞得到的距離一起縮）。沒加參數 = 1，完全沒作用
 const BBQ_SZ=(()=>{ try{ const v=parseFloat(new URLSearchParams(location.search).get('sz')); return (v>=0.5&&v<=1.5)?v:1; }catch(e){ return 1; } })(); window.BBQ_SZ=BBQ_SZ;
 // night-lab 試玩開關：網址加 ?lab=combo,clash,push,mapev（沒加就跟原本一模一樣）。連線時看房主的網址（規則都在房主算）
-const BBQ_LAB=(()=>{ try{ return new Set((new URLSearchParams(location.search).get('lab')||'').split(',').map(x=>x.trim()).filter(Boolean)); }catch(e){ return new Set(); } })(); window.BBQ_LAB=BBQ_LAB;
+const BBQ_LAB=(()=>{ try{ return new Set((new URLSearchParams(location.search).get('lab')||'').split(',').map(x=>x.trim()).filter(Boolean)); }catch(e){ return new Set(); } })(); window.BBQ_LAB=BBQ_LAB; window.BBQ_LAB_URL=new Set(BBQ_LAB);
+// 新玩法（賽前設定「🧪 新玩法」可勾；設定存在 bbq_fx_v3 的 lab_<k>，預設全關）
+const LAB_LIST=[
+  {k:'phys',  n:'🎱 物理撞擊',   d:'被撞飛會滑、會連環撞', t:'被撞飛不再是固定的滑一下：會一直滑、慢慢停，撞到別人會把他也撞飛（🎱 連環撞），功勞算最先出手的人。'},
+  {k:'ledge', n:'🧗 扒邊緣救命', d:'出界先扒住、連按爬回', t:'被撞出烤盤先扒在邊上，連按「往盤內的方向鍵」3 下爬回來。越熟撐越短，每條命一次；扒著被撞到就掉，算補腳的人。'},
+  {k:'grudge',n:'👻 記仇鬼',     d:'一隻 AI 追著撞牠的人', t:'第一隻 AI 變成記仇鬼：誰撞牠就追誰 8 秒。要衝過來前會跺腳、頭上冒大青筋，看到就閃。'},
+  {k:'rounds',n:'🏁 搶 2 勝短回合',d:'30 秒一回合、先拿 2 勝', t:'（打 AI 才有）每回合 30 秒、一條命，最後 8 秒驟死一碰就飛；每回合換地圖、同一批對手，先拿 2 勝的人贏。'},
+  {k:'clean', n:'🧹 簡潔畫面',   d:'排行改小頭像、少飄字', t:'右上排行改成上方一排小頭像，頭上只留熟度條，一般飄字、汗珠、熱浪拿掉，擊落時背景自動變暗。'},
+  {k:'combo', n:'🔗 技能接衝撞', d:'技能打中後撞他飛更遠', t:'S 技能打中的人 1 秒內身上有黃圈，這時衝撞他會飛 1.35 倍，跳出 COMBO。'},
+  {k:'clash', n:'⚔ 對撞變多',   d:'對衝更容易互相彈開',   t:'兩個人對衝更容易「鏘！」互相彈開（判定放寬）。'},
+  {k:'push',  n:'💪 開場推得動', d:'還沒熟也飛得比較遠',   t:'越熟飛越遠的底數變大：0% 熟被撞飛 0.75 倍（原本 0.55 倍），開場就撞得動。'},
+  {k:'mapev', n:'🗺 地圖招牌事件',d:'每張地圖有自己的事件', t:'家庭烤肉架＝灑醬油、鐵板燒＝灑檸檬汁、露營＝竹簽、地獄料理＝三種都有。'},
+  {k:'bounty',n:'💰 連殺懸賞',   d:'連殺 2 人頭上掛懸賞',   t:'連續擊落 2 人頭上出現 💰4、3 人 💰6，誰擊落他就拿走；開了之後沒有 👑 皇冠。'},
+];
+function bbqLabSync(fx){ const U=window.BBQ_LAB_URL||new Set(); LAB_LIST.forEach(({k})=>{ if(U.has(k)||(fx&&fx['lab_'+k])) BBQ_LAB.add(k); else BBQ_LAB.delete(k); });
+  if(BBQ_LAB.has('push')) BBQ_T.hkB=0.75; else if(BBQ_T.hkB===0.75) BBQ_T.hkB=BBQ_T_DEF.hkB; }
+function bbqLabKeep(){ const fx=bbqFx(), o={}; LAB_LIST.forEach(({k})=>{ if(fx['lab_'+k]) o['lab_'+k]=true; }); return o; }
 if(BBQ_LAB.has('push')) BBQ_T.hkB=0.75; // night-lab F：開場也推得動（原本 0.55）
 if(BBQ_SZ!==1){ BBQ_T_DEF.hitR=Math.round(48*BBQ_SZ); BBQ_T.hitR=BBQ_T_DEF.hitR; }
 // 復活 = 食材從上面掉回烤盤：出局後等 wait 秒（落點有光柱）→ fall 秒掉下來 → 落地後站穩 hold 秒（不能動、無敵、不加熱）→ 可以動了才開始無敵倒數（BBQ_T.inv）
@@ -1904,11 +1920,13 @@ class TeamScene extends Phaser.Scene {
       this._fxPresetTxt=pr.t;
       this._fxPresetDesc=this.add.text(rcx,BY+101,'',{fontSize:'11px',color:'#e0c090',fontFamily:FF}).setOrigin(0.5).setDepth(21);
       pr.c.on('pointerdown',()=>{ const cur=bbqFxWhich(bbqFx()), i=FX_PRESETS.findIndex(p=>p[0]===cur);
-        bbqFxSave(bbqFxPreset(FX_PRESETS[(i+1)%FX_PRESETS.length][0])); this._refreshFxBtn(); });
-      const fx=mkBtn(rcx-iw/4-3,BY+130,iw/2-6,30,'',0,()=>this._showFxPanel(),13);
-      this.fxBtnTxt=fx.t; this._refreshFxBtn();
+        bbqFxSave(Object.assign(bbqLabKeep(),bbqFxPreset(FX_PRESETS[(i+1)%FX_PRESETS.length][0]))); this._refreshFxBtn(); });
+      const fx=mkBtn(rcx-iw/3,BY+130,iw/3-6,30,'',0,()=>this._showFxPanel(),12);
+      this.fxBtnTxt=fx.t;
+      const lb=mkBtn(rcx,BY+130,iw/3-6,30,'',0,()=>this._showLabPanel(),12); lb.line=0x8fd36a; lb.draw(); this.labBtnTxt=lb.t;
+      this._refreshFxBtn();
     }
-    { const sw=isHost?iw/2-6:iw, sh=mkBtn(isHost?rcx+iw/4+3:rcx,BY+130,sw,30,'',0,null,13);
+    { const sw=isHost?iw/3-6:iw, sh=mkBtn(isHost?rcx+iw/3:rcx,BY+130,sw,30,'',0,null,12);
       const showSh=()=>{ const l=BBQ_SHAKE_LV.find(x=>x[0]===bbqShakeLv())||BBQ_SHAKE_LV[0]; sh.t.setText(l[1]); window.BBQ_SHAKE=l[2]; };
       showSh();
       sh.c.on('pointerdown',()=>{ const i=BBQ_SHAKE_LV.findIndex(x=>x[0]===bbqShakeLv()); try{ localStorage.setItem('bbq_shake',BBQ_SHAKE_LV[(i+1)%BBQ_SHAKE_LV.length][0]); }catch(e){} showSh(); }); }
@@ -2102,9 +2120,41 @@ class TeamScene extends Phaser.Scene {
   _refreshFxBtn(){
     if(!this.fxBtnTxt||!this.fxBtnTxt.scene) return;
     const fx=bbqFx(), on=FX_LIST.filter(f=>fx[f.k]).length;
-    this.fxBtnTxt.setText('⚙ 細調（'+on+'/'+FX_LIST.length+'）');
+    this.fxBtnTxt.setText('⚙ 細調 '+on+'/'+FX_LIST.length);
+    if(this.labBtnTxt&&this.labBtnTxt.scene){ const n=LAB_LIST.filter(f=>fx['lab_'+f.k]).length; this.labBtnTxt.setText('🧪 新玩法'+(n?' '+n:'')); }
     if(this._fxPresetTxt&&this._fxPresetTxt.scene){ const id=bbqFxWhich(fx), p=FX_PRESETS.find(x=>x[0]===id);
       this._fxPresetTxt.setText('場地：'+(p?p[1]:'🛠 自訂')+'  ⟳'); this._fxPresetDesc.setText(p?p[2]:'你自己調過的組合（點一下換成預設組合）'); }
+  }
+  _showLabPanel(){
+    if(this._fxOpen) return; this._fxOpen=true;
+    const objs=[], add=o=>{ objs.push(o); return o; }, D=100, fx=bbqFx(), FFp=this._FF||'sans-serif';
+    add(this.add.rectangle(W/2,H/2,W,H,0x000000,0.78).setDepth(D).setInteractive());
+    const PW=640,PH=560,PX=W/2,PY=H/2;
+    add(this.add.rectangle(PX,PY,PW,PH,0x1a0d05,0.98).setStrokeStyle(3,0x8fd36a).setDepth(D));
+    add(this.add.text(PX,PY-PH/2+28,'🧪 新玩法（實驗中）',{fontSize:'22px',color:'#c8ff5a',fontFamily:FFp}).setOrigin(0.5).setDepth(D+1));
+    add(this.add.text(PX,PY-PH/2+58,'想試哪個就勾哪個，設定會記住。跟朋友連線時看房主的設定。',{fontSize:'14px',color:'#d9c7b0',fontFamily:FFp}).setOrigin(0.5).setDepth(D+1));
+    const g=add(this.add.graphics().setDepth(D+1)), cols=2, colW=(PW-60)/cols, x0=PX-PW/2+36, y0=PY-PH/2+100, rowH=54, boxes=[];
+    const infoY=y0+5*rowH+40;
+    add(this.add.rectangle(PX,infoY,PW-40,74,0x000000,0.45).setStrokeStyle(1,0x5a7a30).setDepth(D+1));
+    const infoTxt=add(this.add.text(PX-PW/2+36,infoY,'把滑鼠移到玩法上（或點一下），這裡會說明它在做什麼。',{fontSize:'13px',color:'#ffe9c4',fontFamily:FFp,wordWrap:{width:PW-80,useAdvancedWrap:true}}).setOrigin(0,0.5).setDepth(D+2));
+    const draw=()=>{ g.clear(); boxes.forEach(b=>{ const on=!!fx['lab_'+b.k];
+        g.fillStyle(on?0x8fd36a:0x2a2a2a,1); g.fillRoundedRect(b.x,b.y-12,24,24,5); g.lineStyle(2,on?0xe8ffc8:0x777777,1); g.strokeRoundedRect(b.x,b.y-12,24,24,5);
+        if(on){ g.lineStyle(3,0x1a0d05,1); g.beginPath(); g.moveTo(b.x+5,b.y); g.lineTo(b.x+10,b.y+6); g.lineTo(b.x+19,b.y-6); g.strokePath(); }
+        b.t.setColor(on?'#ffffff':'#8a8a8a'); b.d.setColor(on?'#cfe8b0':'#5f5f5f'); });
+      bbqFxSave(fx); };
+    LAB_LIST.forEach((f,i)=>{ const x=x0+(i%cols)*colW, y=y0+Math.floor(i/cols)*rowH;
+      const t=add(this.add.text(x+34,y-9,f.n,{fontSize:'17px',color:'#ffffff',fontFamily:FFp}).setOrigin(0,0.5).setDepth(D+1));
+      const d=add(this.add.text(x+34,y+12,f.d,{fontSize:'12px',color:'#cfe8b0',fontFamily:FFp}).setOrigin(0,0.5).setDepth(D+1));
+      const hit=add(this.add.rectangle(x+colW/2-10,y,colW-10,rowH-6,0xffffff,0.001).setDepth(D+2).setInteractive({useHandCursor:true}));
+      hit.on('pointerdown',()=>{ fx['lab_'+f.k]=!fx['lab_'+f.k]; draw(); infoTxt.setText(f.n+(fx['lab_'+f.k]?'（開啟）':'（關閉）')+'：'+f.t); });
+      hit.on('pointerover',()=>infoTxt.setText(f.n+'：'+f.t));
+      boxes.push({k:f.k,x,y,t,d}); });
+    draw();
+    const by=PY+PH/2-34, mk=(x,w,label,col,cb)=>{ const b=add(this.add.rectangle(x,by,w,38,col,1).setStrokeStyle(2,0xffd23f).setDepth(D+1).setInteractive({useHandCursor:true}));
+      add(this.add.text(x,by,label,{fontSize:'16px',color:'#ffffff',fontFamily:FFp,stroke:'#2a1205',strokeThickness:3}).setOrigin(0.5).setDepth(D+2)); b.on('pointerdown',cb); };
+    mk(PX-PW/2+90,140,'全部打開',0x3a6a2a,()=>{ LAB_LIST.forEach(f=>fx['lab_'+f.k]=true); draw(); });
+    mk(PX-PW/2+240,140,'全部關掉',0x5a3a2a,()=>{ LAB_LIST.forEach(f=>fx['lab_'+f.k]=false); draw(); });
+    mk(PX+PW/2-70,110,'✓ 完成',0xff6600,()=>{ objs.forEach(o=>{ try{ o.destroy(); }catch(e){} }); this._fxOpen=false; this._refreshFxBtn(); });
   }
   _showFxPanel(){
     if(this._fxOpen) return; this._fxOpen=true;
@@ -3075,6 +3125,7 @@ class GameScene extends Phaser.Scene {
     this.heat=0; this._heatLog={}; this.alive=true; this.pushCD=0; this.timeLeft=Math.round(this.levelData.timer*BBQ_T.timeMul);
     this.lastDir={x:1,y:0}; this.firePhase=0; this.pushWas=false; this.wobbleTween=null; this.dashState=null; this.dashTrail=[];
     this.fx=bbqFx(); // 場地效果開關
+    bbqLabSync(this.fx); // 新玩法：網址 ?lab= 或賽前設定有勾的才開
     this._rounds=BBQ_LAB.has('rounds')&&!(this._initData&&(this._initData.practice||this._initData.multiplay)); this._sudden=false; this._rndLine=''; this._rndFinal=false; // 圓桌：搶 2 勝短回合（試玩開關）
     if(this._rounds){ this.fx=Object.assign({},this.fx,{respawn:false}); this.timeLeft=30; if(!(this._initData&&this._initData._rnd)||!window._bbqRnd) window._bbqRnd={n:1,wins:{},lv:Math.max(0,LEVELS.indexOf(this.levelData))}; }
     // 練習場：沒有火 / 道具 / 隨機事件 / 待著會熟，只留撞人的規則；大絕開局就滿
