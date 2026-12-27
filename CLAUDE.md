@@ -28,7 +28,7 @@
 
 ## 一定要遵守的規則（踩過的坑）
 - **電腦版畫面和操作不能因為別的功能跑掉**：手機 CSS 一律以 `html.bbq-touch` 開頭；只給手機 / 電腦看的元素用 `.tc-only` / `.pc-only`；提示文字裡的「按 A / Enter / 滑鼠指到」走 `bbqTK(電腦字, 手機字)`。iOS：不要用 `vh` / `inset`，輸入框字 ≥16px。
-- 試玩開關（`?lab=combo,clash,push,mapev,bounty`，`BBQ_LAB`，night-lab 分支）、調數值面板（`?tune=1`）、固定種子（`?seed=N`）、模擬爛網路（`?lag=&jit=&loss=`）、3D 試看（`?c3d=1`）、角色大小（`?sz=0.8`）、練習場：沒加參數 / 沒進去時要完全沒作用。
+- 新玩法開關（`BBQ_LAB`：賽前設定「🧪 新玩法」勾選存 `lab_*`，或網址 `?lab=phys,ledge,grudge,rounds,clean,combo,clash,push,mapev,bounty`；每局開始 `bbqLabSync` 同步，預設全關）、調數值面板（`?tune=1`）、固定種子（`?seed=N`）、模擬爛網路（`?lag=&jit=&loss=`）、3D 試看（`?c3d=1`）、角色大小（`?sz=0.8`）、練習場：沒加參數 / 沒進去時要完全沒作用。
 - **音效最後一站一律接 `BBQVol.out(ac)`**，不要直接接 `ac.destination`。
 - **只是畫面的動畫（跑在真實時間上）不要抽 `Math.random`**（會讓固定種子的局不再一樣）；用自己的小亂數或用座標算。遊戲邏輯的亂數全部走 `Math.random`（`bbqSeed` 會換掉它）。
 - 半透明「蓋住圈外」不要用超粗線 `strokeCircle`（線段重疊會變全黑）；用漸層圖 + 不重疊的長方形。
